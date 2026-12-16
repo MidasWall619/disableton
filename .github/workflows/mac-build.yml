@@ -1,0 +1,126 @@
+# Builds Disableton for Apple Silicon Macs and uploads it as a downloadable .dmg.
+#
+# Runs on pull requests (so a change can be play-tested before it merges), on every push to
+# main, and when someone presses "Run workflow" on the Actions tab.
+# It is not signed with an Apple Developer ID, so the first launch needs one approval in
+# System Settings > Privacy & Security ("Open Anyway"). See disableton/PLAYTEST.md.
+#
+# Mac minutes count ten times against a private repository's free Actions allowance, so the
+# compile cache below carries over between runs: the first build is slow, later ones much faster.
+name: Mac build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+concurrency:
+  group: mac-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+
+jobs:
+  build-macos:
+    # macos-15 is Apple Silicon. MAGDA's release uses it too: macos-14's Clang is too old.
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the submodules the build needs. Local AI (llama.cpp, whisper.cpp) stays off,
+      # and the ASIO SDK is Windows-only. Matches MAGDA's `make setup`.
+      - name: Fetch submodules
+        run: |
+          for path in third_party/JUCE third_party/juce-llm third_party/faust \
+                      third_party/eurorack third_party/magda-sdk third_party/link \
+                      third_party/ara_sdk/ARA_API third_party/ara_sdk/ARA_Library; do
+            git submodule update --init --depth 1 "$path" || git submodule update --init "$path"
+          done
+          git -C third_party/faust submodule update --init --depth 1 libraries
+          git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
+
+      - name: Install build tools
+        run: brew install ninja ccache
+
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "faust_sha=$(git -C third_party/faust rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "eurorack_sha=$(git -C third_party/eurorack rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "compiler=$(cc --version | head -n1 | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compile cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-
+
+      - name: Restore prebuilt Faust
+        id: faust-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/faust/build/bin
+            third_party/faust/build/lib
+          key: macos-arm64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      - name: Restore prebuilt Mutable Instruments modules
+        id: mutable-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/eurorack/build/lib
+          key: macos-arm64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      # Extras off, as in the plan: no local AI models and no AI sound search.
+      - name: Configure
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DMAGDA_BUILD_TESTS=OFF \
+            -DMAGDA_LOCAL_LLM=OFF \
+            -DMAGDA_HAVE_CLAP=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
+            ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build', github.workspace) || '' }}
+
+      - name: Build
+        run: |
+          ccache -z
+          cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(sysctl -n hw.ncpu)"
+          ccache -s
+
+      # Ad-hoc signature: Apple Silicon refuses to run a bundle whose signature broke when the
+      # build copied the plug-in scanner into it.
+      - name: Sign (ad hoc) and package
+        run: |
+          APP="build/magda/daw/magda_daw_app_artefacts/Release/Disableton.app"
+          test -d "$APP" || { find build -name "*.app" -maxdepth 6; exit 1; }
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          hdiutil create -volname Disableton -srcfolder dmg -ov -format UDZO \
+            "Disableton-${SHORT_SHA}-mac-arm64.dmg"
+          echo "DMG=Disableton-${SHORT_SHA}-mac-arm64.dmg" >> "$GITHUB_ENV"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-mac
+          path: ${{ env.DMG }}
+          retention-days: 30
+          if-no-files-found: error
