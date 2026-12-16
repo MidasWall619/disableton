@@ -6,7 +6,7 @@ No coding needed. You need your Mac, your GitHub login, and about an hour.
 
 1. Open the pull request on GitHub and click the **Checks** tab (or open the repository's
    **Actions** tab and click the newest **Mac build** run).
-2. Wait until the run has a green tick. The first build takes a while, an hour or more.
+2. Wait until the run has a green tick. A build takes about 15 minutes.
 3. Scroll to the bottom of the run page. Under **Artifacts**, click **Disableton-mac**.
    A zip file downloads.
 4. Double-click the zip. You get a file ending in `.dmg`. Double-click that.
