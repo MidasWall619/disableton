@@ -11,6 +11,10 @@
 #include "core/TechnicalText.hpp"
 #include "core/TrackManager.hpp"
 #include "core/UndoManager.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+    #include "extensions/Extension.hpp"
+#endif
 
 namespace magda {
 
@@ -625,13 +629,20 @@ void MenuManager::addBuiltInItems(juce::PopupMenu& menu, int builtIn) {
         case 6:  // Help
         {
             menu.addItem(OpenManual, tr("menu.help.manual"), true, false);
-            menu.addItem(CheckForUpdates, trEllipsis("menu.help.check_updates"), true, false);
+#if DISABLETON  // no update check, and About names our app (disableton/README.md)
+            if (disableton::kCheckForUpdates)
+#endif
+                menu.addItem(CheckForUpdates, trEllipsis("menu.help.check_updates"), true, false);
             menu.addSeparator();
-            menu.addItem(
-                About,
-                tr("menu.help.about")
-                    .replace("{0}", magda::technicalText(magda::TechnicalTextToken::Magda)),
-                true, false);
+            menu.addItem(About,
+                         tr("menu.help.about")
+#if DISABLETON
+                             .replace("{0}", extensions::currentEdition().productName),
+#else
+                             .replace("{0}",
+                                      magda::technicalText(magda::TechnicalTextToken::Magda)),
+#endif
+                         true, false);
             break;
         }
 

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "UpdateChecker.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 
 #include <juce_core/juce_core.h>
 
@@ -141,6 +144,10 @@ void UpdateChecker::checkAsync(ResultCallback onResult) {
 }
 
 bool UpdateChecker::shouldAutoCheck() {
+#if DISABLETON  // never offers MAGDA's releases (disableton/include/disableton/Disableton.hpp)
+    if (!disableton::kCheckForUpdates)
+        return false;
+#endif
     auto& cfg = Config::getInstance();
     if (!cfg.getAutoCheckUpdates())
         return false;

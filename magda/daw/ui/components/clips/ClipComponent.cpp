@@ -47,6 +47,9 @@
 #include "core/UndoManager.hpp"
 #include "core/WarpMarkerCommands.hpp"
 #include "engine/AudioEngine.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 #include "stem_separation/DemucsSeparator.hpp"
 #include "stem_separation/StemSeparationService.hpp"
 #include "transcription/TranscriptionService.hpp"
@@ -3563,7 +3566,10 @@ void ClipComponent::showContextMenu() {
                                      (spleeterInstalled ? "" : "..."),
                                  canSplit && !stemService.isBusy());
             }
-            menu.addSubMenu("Split into Stems", stemMenu, canSplit);
+#if DISABLETON  // stem separation hidden (disableton/include/disableton/Disableton.hpp)
+            if (disableton::kShowStemSeparation)
+#endif
+                menu.addSubMenu("Split into Stems", stemMenu, canSplit);
         }
         menu.addSeparator();
     }

@@ -3,6 +3,9 @@
 
 #pragma once
 #include <algorithm>
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 #include <iterator>
 #include <vector>
 
@@ -109,6 +112,10 @@ inline AllPanelStates getDefaultPanelStates() {
     states.rightPanel.location = PanelLocation::Right;
     states.rightPanel.tabs = {PanelContentType::Inspector, PanelContentType::AIChatConsole,
                               PanelContentType::Versions};
+#if DISABLETON  // AI chat hidden (disableton/include/disableton/Disableton.hpp)
+    if (!disableton::kShowAIChat)
+        std::erase(states.rightPanel.tabs, PanelContentType::AIChatConsole);
+#endif
     states.rightPanel.activeTabIndex = 0;
     states.rightPanel.collapsed = false;
 

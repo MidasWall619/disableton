@@ -17,7 +17,19 @@ using magda::daw::ui::applyPersistedSideLayout;
 using magda::daw::ui::applyPersistedTabOrder;
 using magda::daw::ui::contentTypeFromId;
 using magda::daw::ui::getContentTypeId;
+#if DISABLETON
+// DISABLETON: these tests drive MAGDA's own layout, AI chat tab included; ours hides that tab.
+namespace {
+magda::daw::ui::AllPanelStates getDefaultPanelStates() {
+    auto states = magda::daw::ui::getDefaultPanelStates();
+    states.rightPanel.tabs.insert(states.rightPanel.tabs.begin() + 1,
+                                  magda::daw::ui::PanelContentType::AIChatConsole);
+    return states;
+}
+}  // namespace
+#else
 using magda::daw::ui::getDefaultPanelStates;
+#endif
 using magda::daw::ui::moveTab;
 using magda::daw::ui::PanelContentType;
 using magda::daw::ui::PanelState;
