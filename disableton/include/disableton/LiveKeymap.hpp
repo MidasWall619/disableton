@@ -32,7 +32,9 @@ inline const std::vector<LiveKeyBinding>& liveKeyBindings() {
         // Tab switches Session and Arrangement, as in Live; MAGDA cycled three views.
         {toggleArrangeSession, {K(K::tabKey, 0, 0)}},
         {cycleViewForward, {}},
-        // F1-F8 toggle tracks in Live, so the view keys move; the mixer gets Live's Cmd+Alt+M.
+        // F1-F8 switch tracks on and off, as in Live (src/DisabletonExtension.cpp), so the view
+        // keys
+        // move; the mixer gets Live's Cmd+Alt+M.
         {showLiveView, {}},
         {showArrangeView, {}},
         {showMixView, {K('m', cmd | alt, 0)}},

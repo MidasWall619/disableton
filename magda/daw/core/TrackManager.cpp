@@ -30,6 +30,9 @@
 #include "TrackAvailability.hpp"
 #include "audio/plugins/DeviceCatalogParameters.hpp"
 #include "audio/plugins/InternalPluginRegistry.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 
 namespace magda {
 
@@ -1616,6 +1619,14 @@ void TrackManager::setTrackRecordArmed(TrackId trackId, bool armed) {
             return;
         track->recordArmed = armed;
         notifyTrackPropertyChanged(trackId);
+#if DISABLETON  // Live's Exclusive Arm (disableton/include/disableton/Disableton.hpp)
+        if (armed && disableton::kExclusiveArm && !disableton::addsToOtherTracks())
+            for (auto& other : tracks_)
+                if (other.id != trackId && other.recordArmed) {
+                    other.recordArmed = false;
+                    notifyTrackPropertyChanged(other.id);
+                }
+#endif
     }
 }
 

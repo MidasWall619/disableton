@@ -6,9 +6,11 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 
 | File | What it does |
 | --- | --- |
-| `src/DisabletonExtension.cpp` | Names the app "Disableton", with our version and source link |
-| `include/disableton/Disableton.hpp` | The switches for what version 1 hides |
+| `src/DisabletonExtension.cpp` | Names the app "Disableton"; F1-F8 track keys; Transport > Re-Enable Automation |
+| `include/disableton/Disableton.hpp` | The switches: what version 1 hides, exclusive solo/arm, automation override |
 | `include/disableton/LiveKeymap.hpp` | Live's default keys, for the commands MAGDA also has |
+| `include/disableton/TrackActivators.hpp` | Which tracks F1 to F8 switch on and off |
+| `include/disableton/Automation.hpp` | Re-Enable Automation |
 | `assets/app_icon.png` | Our icon (1024x1024) |
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
@@ -28,6 +30,9 @@ app code.
 | `magda/daw/ui/panels/state/PanelState.hpp` | No AI chat tab in the side panel |
 | `magda/daw/ui/components/clips/ClipComponent.cpp` | No "Split into Stems" in the clip menu |
 | `magda/daw/ui/windows/MainWindowCommands.cpp` | Applies Live's default keys |
+| `magda/daw/core/TrackPropertyCommands.hpp` | Soloing a track unsolos the others unless Cmd is held (undo restores them) |
+| `magda/daw/core/TrackManager.cpp` | Arming a track disarms the others unless Cmd is held |
+| `magda/daw/core/AutomationManager.cpp` | Moving an automated control by hand switches its lane off (override) |
 | `tests/ui/test_panel_tab_persistence.cpp` | Those tests still drive MAGDA's layout with its AI chat tab |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
@@ -45,7 +50,7 @@ Mac keys shown; Cmd is Ctrl on Windows and Linux.
 | Key | Does | Was in MAGDA |
 | --- | --- | --- |
 | Tab | Switch Session / Arrangement | Cycled Live, Arrange and Mix views |
-| F1, F2 | Nothing yet (Live uses F1 to F8 to switch tracks on and off) | Live view, Arrange view |
+| F1 to F8 | Switch tracks 1 to 8 on and off (return tracks not counted) | F1-F3 switched views |
 | Cmd+Alt+M | Mixer view | F3 |
 | Cmd+L | Loop the selection | Toggle clip loop (now Cmd+Shift+L) |
 | Cmd+U | Quantize | Q |
@@ -59,5 +64,14 @@ Mac keys shown; Cmd is Ctrl on Windows and Linux.
 Unchanged because they already match Live: Space, Cmd+Z, Cmd+Shift+Z, Cmd+X/C/V, Cmd+D,
 Cmd+E (split), Cmd+J (join), Cmd+A, 0 (clip on/off), Delete, Cmd+N/O/S, Cmd+comma.
 
-Still to decide: Cmd+B (Live's draw mode; MAGDA renders the clip), Cmd+M (Live's MIDI map
-mode; MAGDA adds a marker), and F1 to F8 track switches, which need new code.
+Still to decide: Cmd+B (Live's draw mode; MAGDA renders the clip) and Cmd+M (Live's MIDI map
+mode; MAGDA adds a marker).
+
+## Feels like Live
+
+- **Exclusive solo and arm.** Soloing or arming a track turns the others off. Hold Cmd (Ctrl)
+  to add to them instead. Undo brings back the solos a click turned off.
+- **Automation override.** Moving an automated control by hand, without recording, stops its
+  automation from playing: the lane switches off and the control turns grey. Transport >
+  Re-Enable Automation switches every overridden lane back on. A click that moves nothing
+  overrides nothing, and Write, Touch and Latch recording work as before.

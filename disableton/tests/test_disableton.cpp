@@ -6,9 +6,15 @@
 #include <set>
 #include <utility>
 
+#include "disableton/Automation.hpp"
 #include "disableton/Disableton.hpp"
 #include "disableton/LiveKeymap.hpp"
+#include "disableton/TrackActivators.hpp"
+#include "magda/daw/core/AutomationManager.hpp"
 #include "magda/daw/core/Config.hpp"
+#include "magda/daw/core/TrackManager.hpp"
+#include "magda/daw/core/TrackPropertyCommands.hpp"
+#include "magda/daw/core/UndoManager.hpp"
 #include "magda/daw/core/UpdateChecker.hpp"
 #include "magda/daw/extensions/Extension.hpp"
 #include "magda/daw/ui/panels/state/PanelState.hpp"
@@ -25,7 +31,157 @@ juce::ApplicationCommandInfo infoWithKeys(juce::CommandID command,
     return info;
 }
 
+/** @brief Fresh tracks and undo history, and Cmd (Ctrl) held or not, for one test. */
+class TrackFixture {
+  public:
+    explicit TrackFixture(bool commandHeld = false) {
+        TrackManager::getInstance().clearAllTracks();
+        UndoManager::getInstance().clearHistory();
+        juce::ModifierKeys::currentModifiers =
+            commandHeld ? juce::ModifierKeys(juce::ModifierKeys::commandModifier)
+                        : juce::ModifierKeys();
+    }
+    ~TrackFixture() {
+        juce::ModifierKeys::currentModifiers = juce::ModifierKeys();
+        UndoManager::getInstance().clearHistory();
+        TrackManager::getInstance().clearAllTracks();
+    }
+    static bool soloed(TrackId id) {
+        return TrackManager::getInstance().getTrack(id)->soloed;
+    }
+    static bool armed(TrackId id) {
+        return TrackManager::getInstance().getTrack(id)->recordArmed;
+    }
+    static void solo(TrackId id, bool on = true) {
+        UndoManager::getInstance().executeCommand(std::make_unique<SetTrackSoloCommand>(id, on));
+    }
+};
+
 }  // namespace
+
+TEST_CASE("Soloing a track turns the other solos off, as in Live", "[disableton][tracks]") {
+    TrackFixture fixture;
+    auto& tm = TrackManager::getInstance();
+    const auto a = tm.createTrack("A");
+    const auto b = tm.createTrack("B");
+    const auto c = tm.createTrack("C");
+
+    TrackFixture::solo(a);
+    TrackFixture::solo(b);
+    CHECK_FALSE(TrackFixture::soloed(a));
+    CHECK(TrackFixture::soloed(b));
+    CHECK_FALSE(TrackFixture::soloed(c));
+
+    SECTION("Undo brings the earlier solo back") {
+        UndoManager::getInstance().undo();
+        CHECK(TrackFixture::soloed(a));
+        CHECK_FALSE(TrackFixture::soloed(b));
+        UndoManager::getInstance().redo();
+        CHECK_FALSE(TrackFixture::soloed(a));
+        CHECK(TrackFixture::soloed(b));
+    }
+
+    SECTION("Turning a solo off leaves the others alone") {
+        TrackFixture::solo(b, false);
+        CHECK_FALSE(TrackFixture::soloed(b));
+        CHECK_FALSE(TrackFixture::soloed(a));
+    }
+}
+
+TEST_CASE("Cmd-click adds to the solos", "[disableton][tracks]") {
+    TrackFixture fixture(true);
+    auto& tm = TrackManager::getInstance();
+    const auto a = tm.createTrack("A");
+    const auto b = tm.createTrack("B");
+
+    TrackFixture::solo(a);
+    TrackFixture::solo(b);
+    CHECK(TrackFixture::soloed(a));
+    CHECK(TrackFixture::soloed(b));
+}
+
+TEST_CASE("Arming a track disarms the others, Cmd adds", "[disableton][tracks]") {
+    auto& tm = TrackManager::getInstance();
+
+    SECTION("Without Cmd only one track stays armed") {
+        TrackFixture fixture;
+        const auto a = tm.createTrack("A");
+        const auto b = tm.createTrack("B");
+        tm.setTrackRecordArmed(a, true);
+        tm.setTrackRecordArmed(b, true);
+        CHECK_FALSE(TrackFixture::armed(a));
+        CHECK(TrackFixture::armed(b));
+        tm.setTrackRecordArmed(b, false);
+        CHECK_FALSE(TrackFixture::armed(a));
+    }
+
+    SECTION("With Cmd both stay armed") {
+        TrackFixture fixture(true);
+        const auto a = tm.createTrack("A");
+        const auto b = tm.createTrack("B");
+        tm.setTrackRecordArmed(a, true);
+        tm.setTrackRecordArmed(b, true);
+        CHECK(TrackFixture::armed(a));
+        CHECK(TrackFixture::armed(b));
+    }
+}
+
+TEST_CASE("F1 to F8 count audio, MIDI and group tracks, not returns", "[disableton][tracks]") {
+    TrackFixture fixture;
+    auto& tm = TrackManager::getInstance();
+    const auto first = tm.createTrack("First");
+    tm.createTrack("Reverb", TrackType::Aux);
+    const auto group = tm.createTrack("Drums", TrackType::Group);
+    const auto second = tm.createTrack("Second");
+
+    const auto tracks = disableton::activatorTracks(ViewMode::Arrange);
+    CHECK(tracks == std::vector<TrackId>{first, group, second});
+}
+
+TEST_CASE("Moving an automated control overrides it until re-enabled", "[disableton][automation]") {
+    TrackFixture fixture;
+    auto& automation = AutomationManager::getInstance();
+    automation.clearAll();
+    const auto trackId = TrackManager::getInstance().createTrack("T");
+    AutomationTarget target;
+    target.kind = ControlTarget::Kind::TrackVolume;
+    target.devicePath = ChainNodePath::trackLevel(trackId);
+    const auto laneId = automation.createLane(target, AutomationLaneType::Absolute);
+    const auto now = AutomationManager::getCurrentTargetValue(target);
+    REQUIRE(now.has_value());
+    const auto state = [&] { return automation.getLane(laneId)->authorityState; };
+
+    SECTION("A click that moves nothing leaves the automation playing") {
+        automation.setTouchBaseline(target, *now);
+        automation.beginTargetGesture(target);
+        automation.endTargetGesture(target);
+        CHECK(state() == AutomationAuthorityState::Reading);
+    }
+
+    SECTION("A move overrides; Re-Enable Automation brings it back") {
+        automation.setTouchBaseline(target, *now > 0.5 ? *now - 0.25 : *now + 0.25);
+        automation.beginTargetGesture(target);
+        automation.endTargetGesture(target);
+        CHECK(state() == AutomationAuthorityState::Disabled);
+        CHECK(automation.getVisualState(target) == AutomationVisualState::Overridden);
+        CHECK(disableton::anyAutomationOverridden());
+
+        CHECK(disableton::reEnableAutomation() == 1);
+        CHECK(state() == AutomationAuthorityState::Reading);
+        CHECK_FALSE(disableton::anyAutomationOverridden());
+    }
+
+    SECTION("Recording in Write mode never overrides") {
+        automation.setAutomationMode(AutomationMode::Write);
+        automation.setTouchBaseline(target, *now > 0.5 ? *now - 0.25 : *now + 0.25);
+        automation.beginTargetGesture(target);
+        automation.endTargetGesture(target);
+        CHECK(state() == AutomationAuthorityState::Reading);
+        automation.setAutomationMode(AutomationMode::Off);
+    }
+    automation.clearTouchBaseline(target);
+    automation.clearAll();
+}
 
 TEST_CASE("Disableton names itself through the edition", "[disableton]") {
     extensions::createExtensions();

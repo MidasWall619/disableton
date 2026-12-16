@@ -9,6 +9,9 @@
 #include "TrackLayoutCapture.hpp"
 #include "TrackManager.hpp"
 #include "UndoManager.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 
 namespace magda {
 
@@ -272,13 +275,25 @@ class SetTrackSoloCommand : public UndoableCommand {
         auto* track = TrackManager::getInstance().getTrack(trackId);
         if (track)
             oldSoloed_ = track->soloed;
+#if DISABLETON  // Live's Exclusive Solo (disableton/include/disableton/Disableton.hpp)
+        if (newSoloed && disableton::kExclusiveSolo && !disableton::addsToOtherTracks())
+            for (const auto& other : TrackManager::getInstance().getTracks())
+                if (other.id != trackId && other.soloed)
+                    unsoloed_.push_back(other.id);
+#endif
     }
 
     void execute() override {
-        TrackManager::getInstance().setTrackSoloed(trackId_, newSoloed_);
+        auto& tracks = TrackManager::getInstance();
+        tracks.setTrackSoloed(trackId_, newSoloed_);
+        for (auto id : unsoloed_)
+            tracks.setTrackSoloed(id, false);
     }
     void undo() override {
-        TrackManager::getInstance().setTrackSoloed(trackId_, oldSoloed_);
+        auto& tracks = TrackManager::getInstance();
+        for (auto id : unsoloed_)
+            tracks.setTrackSoloed(id, true);
+        tracks.setTrackSoloed(trackId_, oldSoloed_);
     }
     juce::String getDescription() const override {
         return "Set Track Solo";
@@ -290,6 +305,7 @@ class SetTrackSoloCommand : public UndoableCommand {
   private:
     TrackId trackId_;
     bool oldSoloed_ = false, newSoloed_;
+    std::vector<TrackId> unsoloed_;  ///< Other tracks this solo turned off (Disableton only).
 };
 
 /**

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "AutomationManager.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -596,6 +599,15 @@ void AutomationManager::beginTargetGesture(const AutomationTarget& target) {
 
 void AutomationManager::endTargetGesture(const AutomationTarget& target) {
     const auto laneId = getLaneForTarget(target);
+#if DISABLETON  // Live's automation override (disableton/include/disableton/Disableton.hpp)
+    if (const auto* lane = getLane(laneId);
+        lane != nullptr && disableton::kOverrideAutomationOnTouch &&
+        disableton::touchOverridesAutomation(lane->authorityState, getTouchBaseline(target),
+                                             getCurrentTargetValue(target))) {
+        dispatchAuthorityEvent(laneId, AutomationAuthorityEvent::Disable);
+        return;
+    }
+#endif
     if (laneId != INVALID_AUTOMATION_LANE_ID)
         dispatchAuthorityEvent(laneId, AutomationAuthorityEvent::EndGesture);
 }
