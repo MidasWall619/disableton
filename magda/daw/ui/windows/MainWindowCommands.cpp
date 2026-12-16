@@ -37,6 +37,9 @@
 #include "core/ViewModeController.hpp"
 #include "engine/AudioEngine.hpp"
 #include "project/ProjectManager.hpp"
+#if DISABLETON
+    #include "disableton/LiveKeymap.hpp"
+#endif
 
 namespace magda {
 
@@ -659,6 +662,9 @@ void MainWindow::MainComponent::getCommandInfo(juce::CommandID commandID,
         default:
             break;
     }
+#if DISABLETON  // Live's default keys (disableton/include/disableton/LiveKeymap.hpp)
+    disableton::applyLiveKeys(commandID, result);
+#endif
 }
 
 bool MainWindow::MainComponent::perform(const InvocationInfo& info) {
