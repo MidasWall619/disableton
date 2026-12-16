@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "magda/agents/dsl_interpreter.hpp"
+#include "magda/daw/api/magda_api_live.hpp"
+#include "magda/daw/core/TrackManager.hpp"
+
+using namespace magda;
+using Catch::Approx;
+
+TEST_CASE("DSL creates and configures a rack and its chains", "[dsl][racks]") {
+    auto& tracks = TrackManager::getInstance();
+    tracks.clearAllTracks();
+    const auto trackId = tracks.createTrack("Bass", TrackType::Media);
+
+    MagdaApiLive api;
+    dsl::Interpreter interpreter(api);
+    REQUIRE(interpreter.execute("track(id=1).rack.new(name=\"Parallel\")"
+                                ".rack.set(volume_db=-3)"
+                                ".rack.chain_new(name=\"Wet\")"
+                                ".rack.chain_set(muted=true, pan=0.25, output=1)"));
+
+    const auto* track = tracks.getTrack(trackId);
+    REQUIRE(track != nullptr);
+    REQUIRE(track->chain.fxChainElements.size() == 1);
+    REQUIRE(isRack(track->chain.fxChainElements.front()));
+    const auto& rack = getRack(track->chain.fxChainElements.front());
+    CHECK(rack.name == "Parallel");
+    CHECK(rack.volume == Approx(-3.0f));
+    REQUIRE(rack.chains.size() == 2);
+    const auto& wet = rack.chains.back();
+    CHECK(wet.name == "Wet");
+    CHECK(wet.muted);
+    CHECK(wet.pan == Approx(0.25f));
+    CHECK(wet.outputIndex == 1);
+
+    const auto snapshot = dsl::Interpreter::buildStateSnapshot(api);
+    CHECK(snapshot.contains("\"racks\""));
+    CHECK(snapshot.contains("\"Parallel\""));
+
+    const auto deleteRack = "track(id=1).rack.delete(id=" + juce::String(rack.id) + ")";
+    REQUIRE(interpreter.execute(deleteRack.toRawUTF8()));
+    CHECK(track->chain.fxChainElements.empty());
+    tracks.clearAllTracks();
+}
+
+TEST_CASE("DSL fx.add after rack.new lands inside the rack chain", "[dsl][racks]") {
+    auto& tracks = TrackManager::getInstance();
+    tracks.clearAllTracks();
+    const auto trackId = tracks.createTrack("Bass", TrackType::Media);
+
+    MagdaApiLive api;
+    dsl::Interpreter interpreter(api);
+    // "create a rack with @eq": rack.new establishes chain scope, so the device
+    // must land inside the rack's chain, not on the track's top-level chain.
+    REQUIRE(interpreter.execute("track(id=1).rack.new(name=\"R\").fx.add(name=\"eq\")"));
+
+    const auto* track = tracks.getTrack(trackId);
+    REQUIRE(track != nullptr);
+    REQUIRE(track->chain.fxChainElements.size() == 1);  // just the rack, not rack+eq
+    REQUIRE(isRack(track->chain.fxChainElements.front()));
+    const auto& rack = getRack(track->chain.fxChainElements.front());
+    REQUIRE(!rack.chains.empty());
+    CHECK(rack.chains.front().elements.size() == 1);  // eq is inside the chain
+
+    // A following track() head resets chain scope: a bare fx.add hits the track.
+    REQUIRE(interpreter.execute("track(id=1).fx.add(name=\"reverb\")"));
+    CHECK(track->chain.fxChainElements.size() == 2);  // rack + reverb on the track
+    tracks.clearAllTracks();
+}
+
+TEST_CASE("DSL sets a rack's chain selector and a chain's zones", "[dsl][racks][1808]") {
+    auto& tracks = TrackManager::getInstance();
+    tracks.clearAllTracks();
+    const auto trackId = tracks.createTrack("Keys", TrackType::Media);
+
+    MagdaApiLive api;
+    dsl::Interpreter interpreter(api);
+    REQUIRE(interpreter.execute("track(id=1).rack.new(name=\"Split\")"
+                                ".rack.set(chain_selector=70)"
+                                ".rack.chain_set(key_high=59, key_fade_high=4, selector_low=64,"
+                                " selector_fade_low=200, round_robin=true)"));
+
+    const auto& rack = getRack(tracks.getTrack(trackId)->chain.fxChainElements.front());
+    CHECK(rack.chainSelector == Approx(70.0f));
+    const auto& zones = rack.chains.front().zones;
+    CHECK(zones.keyHigh == 59);
+    CHECK(zones.keyFadeHigh == 4);
+    CHECK(zones.selectorLow == 64);
+    CHECK(zones.selectorFadeLow == 63);  // clamped to the selector span
+    CHECK(zones.roundRobin);
+    tracks.clearAllTracks();
+}

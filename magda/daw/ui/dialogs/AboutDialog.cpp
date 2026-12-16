@@ -1,0 +1,237 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "AboutDialog.hpp"
+
+#include "BinaryData.h"
+#include "Mascot.hpp"
+#include "core/StringTable.hpp"
+#include "core/TechnicalText.hpp"
+#include "extensions/Extension.hpp"
+#include "magda.hpp"
+#include "ui/themes/ActiveTheme.hpp"
+#include "ui/themes/FontManager.hpp"
+
+namespace magda {
+
+namespace {
+const juce::URL kConceptualMachinesUrl("https://conceptualmachines.co.uk");
+const juce::String kConceptualMachinesCopyright("(C) 2026 Conceptual Machines");
+}  // namespace
+
+// =============================================================================
+// Content Component
+// =============================================================================
+
+class AboutDialog::ContentComponent : public juce::Component {
+  public:
+    explicit ContentComponent(juce::String engineName) : engineName_(std::move(engineName)) {
+        addAndMakeVisible(mascot_);
+
+        // Load Conceptual Machines badge
+        conceptualMachinesBadge_ = juce::Drawable::createFromSVGString(juce::String::fromUTF8(
+            BinaryData::conceptualmachinesbadge_svg, BinaryData::conceptualmachinesbadge_svgSize));
+        if (conceptualMachinesBadge_) {
+            conceptualMachinesBadge_->replaceColour(juce::Colour(0xFFE7DFD2),
+                                                    ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+        }
+
+        // Load Faust wordmark logo (same SVG used in the Faust device header)
+        faustLogo_ = juce::Drawable::createFromSVGString(juce::String::fromUTF8(
+            BinaryData::fausttextlogo_svg, BinaryData::fausttextlogo_svgSize));
+        if (faustLogo_) {
+            faustLogo_->replaceColour(juce::Colour(0xFFD9D9D9),
+                                      ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+        }
+
+        // Title as clickable link to website
+        titleLink_ = std::make_unique<juce::HyperlinkButton>(
+            extensions::currentEdition().productName, juce::URL("https://magda.land"));
+        titleLink_->setFont(FontManager::getInstance().getMicrogrammaFont(28.0f), false);
+        titleLink_->setColour(juce::HyperlinkButton::textColourId,
+                              ActiveTheme::getColour(ActiveTheme::TEXT_PRIMARY));
+        addAndMakeVisible(*titleLink_);
+
+        conceptualMachinesLink_ =
+            std::make_unique<juce::HyperlinkButton>("", kConceptualMachinesUrl);
+        conceptualMachinesLink_->setTooltip("Conceptual Machines");
+        addAndMakeVisible(*conceptualMachinesLink_);
+
+        const auto& edition = extensions::currentEdition();
+        licenseLink_ =
+            std::make_unique<juce::HyperlinkButton>(edition.licenseNotice, edition.licenseUrl);
+        licenseLink_->setFont(FontManager::getInstance().getUIFont(9.0f), false);
+        licenseLink_->setColour(juce::HyperlinkButton::textColourId,
+                                ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+        addAndMakeVisible(*licenseLink_);
+
+        setSize(500, 440);
+    }
+
+    void paint(juce::Graphics& g) override {
+        g.fillAll(ActiveTheme::getColour(ActiveTheme::PANEL_BACKGROUND));
+
+        auto bounds = getLocalBounds();
+
+        bounds.removeFromTop(200);  // mascot
+
+        // Title (drawn by titleLink_ button)
+        auto& fm = FontManager::getInstance();
+        bounds.removeFromTop(40);
+
+        // Subtitle
+        g.setFont(fm.getUIFont(14.0f));
+        g.setColour(ActiveTheme::getColour(ActiveTheme::TEXT_SECONDARY));
+        // Brand tagline — MAGDA acronym expansion, do not translate.
+        g.drawText("Multi-Agent Digital Audio", bounds.removeFromTop(24),
+                   juce::Justification::centred);
+
+        // Version, and the engine beside it only where it is not the default
+        // one: a report from somebody running the native engine says which, and
+        // every other about box reads as it always did (#2559).
+        const auto& edition = extensions::currentEdition();
+        auto versionText = tr("about.version_prefix") + edition.displayVersion();
+        if (edition.version.isNotEmpty())
+            versionText << ", "
+                        << tr("about.built_on")
+                               .replace("{0}", technicalText(TechnicalTextToken::Magda))
+                               .replace("{1}", MAGDA_VERSION);
+        if (engineName_.isNotEmpty())
+            versionText << " (" << engineName_ << ")";
+
+        g.setFont(fm.getUIFont(12.0f));
+        g.setColour(ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+        g.drawText(versionText, bounds.removeFromTop(20), juce::Justification::centred);
+
+        // Credits line
+        bounds.removeFromTop(10);
+        auto creditsArea = bounds.reduced(10, 0);
+        auto font = fm.getUIFont(10.0f);
+        g.setFont(font);
+        int gap = 4;
+
+        g.setColour(ActiveTheme::getColour(ActiveTheme::BORDER));
+        g.drawHorizontalLine(creditsArea.getY(), static_cast<float>(creditsArea.getX()),
+                             static_cast<float>(creditsArea.getRight()));
+        creditsArea.removeFromTop(6);
+
+        auto row = creditsArea.removeFromTop(20);
+        g.setColour(ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+
+        juce::GlyphArrangement ga;
+        auto measure = [&](const juce::String& text) {
+            ga = {};
+            ga.addLineOfText(font, text, 0, 0);
+            return juce::roundToInt(ga.getBoundingBox(0, -1, false).getWidth()) + 1;
+        };
+
+        // Credit line is intentionally English-only — brand attributions stay
+        // as-shipped in every locale, so these are literals rather than tr keys.
+        const juce::String dspBy = "DSP by";
+
+        // Faust wordmark SVG viewBox is 160x28.
+        const int faustLogoH = 9;
+        const int faustLogoW = faustLogoH * 160 / 28;
+
+        int dspW = measure(dspBy);
+
+        auto centred = row.withSizeKeepingCentre(dspW + gap + faustLogoW, 20);
+
+        g.drawText(dspBy, centred.removeFromLeft(dspW), juce::Justification::centred);
+        centred.removeFromLeft(gap);
+        if (faustLogo_)
+            faustLogo_->drawWithin(g, centred.removeFromLeft(faustLogoW).toFloat(),
+                                   juce::RectanglePlacement::centred, 1.0f);
+
+        // Conceptual Machines badge and copyright, at the foot of the box.
+        auto footer = footerArea();
+        auto badgeArea = footer.removeFromTop(42).withSizeKeepingCentre(38, 38);
+        if (conceptualMachinesBadge_)
+            conceptualMachinesBadge_->drawWithin(g, badgeArea.toFloat(),
+                                                 juce::RectanglePlacement::centred, 1.0f);
+        g.setFont(fm.getUIFont(9.0f));
+        g.setColour(ActiveTheme::getColour(ActiveTheme::TEXT_DIM));
+        g.drawText(kConceptualMachinesCopyright, footer.removeFromTop(16),
+                   juce::Justification::centred);
+    }
+
+    void resized() override {
+        mascot_.setBounds(getLocalBounds().removeFromTop(200).reduced(40, 20));
+        if (titleLink_) {
+            auto bounds = getLocalBounds();
+            bounds.removeFromTop(200);  // skip logo area
+            titleLink_->setBounds(bounds.removeFromTop(40));
+        }
+
+        auto footer = footerArea();
+        auto badgeAndCopyright = footer.removeFromTop(58);
+        if (conceptualMachinesLink_)
+            conceptualMachinesLink_->setBounds(badgeAndCopyright.withSizeKeepingCentre(170, 58));
+        if (licenseLink_)
+            licenseLink_->setBounds(footer);
+    }
+
+    void mouseDown(const juce::MouseEvent&) override {
+        if (auto* dw = findParentComponentOfClass<DialogWindow>())
+            dw->closeButtonPressed();
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override {
+        if (key == juce::KeyPress::escapeKey) {
+            if (auto* dw = findParentComponentOfClass<DialogWindow>())
+                dw->closeButtonPressed();
+            return true;
+        }
+        return false;
+    }
+
+  private:
+    /** @brief The badge, copyright and licence, kept to the bottom of the box. */
+    juce::Rectangle<int> footerArea() const {
+        auto bounds = getLocalBounds().withTrimmedBottom(24);
+        return bounds.removeFromBottom(42 + 16 + 16);
+    }
+
+    const juce::String engineName_;
+    Mascot mascot_;
+    std::unique_ptr<juce::Drawable> conceptualMachinesBadge_;
+    std::unique_ptr<juce::Drawable> faustLogo_;
+    std::unique_ptr<juce::HyperlinkButton> titleLink_;
+    std::unique_ptr<juce::HyperlinkButton> conceptualMachinesLink_;
+    std::unique_ptr<juce::HyperlinkButton> licenseLink_;
+};
+
+// =============================================================================
+// AboutDialog
+// =============================================================================
+
+juce::Component::SafePointer<AboutDialog> AboutDialog::currentInstance_;
+
+AboutDialog::AboutDialog(juce::String engineName)
+    : DialogWindow(tr("dialogs.about")
+                       .replace("{0}", magda::technicalText(magda::TechnicalTextToken::Magda)),
+                   ActiveTheme::getColour(ActiveTheme::PANEL_BACKGROUND), true) {
+    setContentOwned(new ContentComponent(std::move(engineName)), true);
+    setUsingNativeTitleBar(false);
+    setResizable(false, false);
+    centreWithSize(getWidth(), getHeight());
+}
+
+void AboutDialog::closeButtonPressed() {
+    setVisible(false);
+    delete this;
+}
+
+void AboutDialog::show(juce::String engineName) {
+    if (currentInstance_ != nullptr) {
+        currentInstance_->toFront(true);
+        return;
+    }
+
+    auto* dialog = new AboutDialog(std::move(engineName));
+    dialog->setVisible(true);
+    dialog->toFront(true);
+    currentInstance_ = dialog;
+}
+
+}  // namespace magda
