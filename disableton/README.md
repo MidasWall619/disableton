@@ -30,7 +30,7 @@ app code.
 | `magda/daw/ui/windows/MainWindowCommands.cpp` | Applies Live's default keys |
 | `tests/ui/test_panel_tab_persistence.cpp` | Those tests still drive MAGDA's layout with its AI chat tab |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
-| `.github/magda-workflows-off/` | MAGDA's GitHub automations, moved out of `.github/workflows` so they don't run |
+| `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
 
 ## Switched off by build settings
 
