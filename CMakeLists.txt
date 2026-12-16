@@ -85,7 +85,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # JUCE options
 option(JUCE_BUILD_EXTRAS "Build JUCE Examples" OFF)
 option(JUCE_BUILD_EXAMPLES "Build JUCE Extras" OFF)
-set(MAGDA_EXTENSION_DIRS "" CACHE STRING
+# DISABLETON: our code lives in disableton/ and is built in as an extension by default.
+set(MAGDA_EXTENSION_DIRS "disableton" CACHE STRING
     "Extension directories to build into the app, ;-separated, relative to the source root")
 include(cmake/MagdaExtensions.cmake)
 

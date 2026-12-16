@@ -1,0 +1,14 @@
+# Disableton's own code, built into MAGDA's app as an extension (cmake/MagdaExtensions.cmake).
+# The top-level CMakeLists names this folder in MAGDA_EXTENSION_DIRS by default.
+add_library(disableton_extension STATIC src/DisabletonExtension.cpp)
+target_compile_features(disableton_extension PRIVATE cxx_std_23)
+target_link_libraries(disableton_extension PRIVATE magda_daw)
+target_include_directories(disableton_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# DISABLETON=1 turns on the few small, marked changes inside MAGDA's files (see README.md),
+# for MAGDA's app code and everything built on it.
+target_compile_definitions(magda_daw PUBLIC DISABLETON=1)
+target_include_directories(magda_daw PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+magda_add_extension(disableton_extension)
+magda_add_extension_tests(tests/test_disableton.cpp)

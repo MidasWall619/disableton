@@ -43,7 +43,8 @@ juce_add_binary_data(MagdaAssets
     # CJK fallback — covers Simplified/Traditional Chinese, Japanese, Korean
     ../../assets/fonts/NotoSansCJKsc-Regular.otf
     # The Linux window icon; macOS and Windows take theirs from ICON_BIG below
-    ../../assets/app_icon.png
+    # DISABLETON: our icon (was ../../assets/app_icon.png).
+    ../../disableton/assets/app_icon.png
     # General UI icons
     ../../assets/icons/general/enter.svg
     ../../assets/icons/general/track.svg
@@ -458,33 +459,34 @@ set_target_properties(magda_devices PROPERTIES
 # JUCE GUI app — sources contributed below via add_subdirectory().
 juce_add_gui_app(magda_daw_app
     VERSION "${MAGDA_BUNDLE_VERSION}"
-    COMPANY_NAME "Conceptual Machines"
-    PRODUCT_NAME "MAGDA"
+    # DISABLETON: our name, bundle id and icon (was "Conceptual Machines", "MAGDA", com.MAGDA.MAGDA).
+    COMPANY_NAME "Disableton"
+    PRODUCT_NAME "Disableton"
     # Pin the bundle identifier so renaming COMPANY_NAME does not change it.
     # JUCE derives BUNDLE_ID from COMPANY_NAME + PRODUCT_NAME by default; without
     # this pin it would become com.ConceptualMachines.MAGDA, relocating user
     # settings (the OS keys prefs/permissions off the bundle ID) and changing the
     # macOS signing identity. Keep the original com.MAGDA.MAGDA.
-    BUNDLE_ID "com.MAGDA.MAGDA"
-    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/app_icon.png"
-    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/app_icon.png"
+    BUNDLE_ID "com.disableton.Disableton"
+    ICON_BIG "${CMAKE_SOURCE_DIR}/disableton/assets/app_icon.png"
+    ICON_SMALL "${CMAKE_SOURCE_DIR}/disableton/assets/app_icon.png"
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "MAGDA needs microphone access to record audio."
+    MICROPHONE_PERMISSION_TEXT "Disableton needs microphone access to record audio."
     PLIST_TO_MERGE
     "<plist version=\"1.0\"><dict>
         <key>NSDocumentsFolderUsageDescription</key>
-        <string>MAGDA needs access to your Documents folder to load and save projects.</string>
+        <string>Disableton needs access to your Documents folder to load and save projects.</string>
         <key>NSDesktopFolderUsageDescription</key>
-        <string>MAGDA needs access to your Desktop to load and save projects.</string>
+        <string>Disableton needs access to your Desktop to load and save projects.</string>
         <key>NSDownloadsFolderUsageDescription</key>
-        <string>MAGDA needs access to your Downloads folder to import audio files.</string>
+        <string>Disableton needs access to your Downloads folder to import audio files.</string>
         <key>NSRemovableVolumesUsageDescription</key>
-        <string>MAGDA needs access to external drives to load and save projects and audio files.</string>
+        <string>Disableton needs access to external drives to load and save projects and audio files.</string>
         <key>CFBundleDocumentTypes</key>
         <array>
             <dict>
                 <key>CFBundleTypeName</key>
-                <string>MAGDA Project</string>
+                <string>Disableton Project</string>
                 <key>CFBundleTypeRole</key>
                 <string>Editor</string>
                 <key>LSHandlerRank</key>
