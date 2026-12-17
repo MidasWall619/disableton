@@ -2,9 +2,7 @@
 # runs on most modern distributions (Ubuntu 24.04, Debian 13, Mint 22, Fedora 40 and newer)
 # after "chmod +x". See disableton/PLAYTEST.md.
 #
-# Linux minutes count once against a private repository's free Actions allowance, but a full
-# build is over an hour, so this runs on pushes to main, when someone presses "Run workflow",
-# and on pull requests that change this file. Other pull requests rely on the Mac build.
+# Runs on pull requests, on every push to main, and when someone presses "Run workflow".
 name: Linux build
 
 on:
@@ -12,8 +10,14 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - '.github/workflows/linux-build.yml'
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+# Write access lets each build replace the download on the repository's Releases page.
+permissions:
+  contents: write
 
 concurrency:
   group: linux-build-${{ github.ref }}
@@ -166,3 +170,26 @@ jobs:
           path: ${{ env.APPIMAGE }}
           retention-days: 30
           if-no-files-found: error
+
+      # One fixed download link that always gets the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/linux-latest/Disableton-linux-x64.AppImage
+      - name: Publish as the latest Linux release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp "$APPIMAGE" Disableton-linux-x64.AppImage
+          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+
+          Install: right-click Disableton-linux-x64.AppImage, allow executing as a program, double-click it.
+          Needs 64-bit Linux from 2024 or newer (Ubuntu 24.04, Mint 22, Debian 13)."
+          if gh release view linux-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload linux-latest Disableton-linux-x64.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit linux-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create linux-latest Disableton-linux-x64.AppImage --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILT_FROM" --title "Disableton for Linux (latest build)" \
+              --notes "$NOTES" --latest=false
+          fi

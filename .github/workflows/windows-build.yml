@@ -2,9 +2,7 @@
 # anywhere and run Disableton.exe. Windows 10 is the floor: JUCE needs 10 (version 1607) and
 # the code needs C++23, so older Windows, XP included, cannot run it. See disableton/PLAYTEST.md.
 #
-# Windows minutes count twice against a private repository's free Actions allowance, so this
-# runs on pushes to main, when someone presses "Run workflow", and on pull requests that change
-# this file. Other pull requests rely on the Mac build.
+# Runs on pull requests, on every push to main, and when someone presses "Run workflow".
 name: Windows build
 
 on:
@@ -12,8 +10,14 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - '.github/workflows/windows-build.yml'
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+# Write access lets each build replace the download on the repository's Releases page.
+permissions:
+  contents: write
 
 concurrency:
   group: windows-build-${{ github.ref }}
@@ -181,3 +185,26 @@ jobs:
           path: ${{ env.ZIP }}
           retention-days: 30
           if-no-files-found: error
+
+      # One fixed download link that always gets the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/windows-latest/Disableton-windows-x64.zip
+      - name: Publish as the latest Windows release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp "$ZIP" Disableton-windows-x64.zip
+          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+
+          Install: unzip, open the Disableton folder, double-click Disableton.exe.
+          Windows 10 or 11, 64-bit. If SmartScreen warns: More info > Run anyway."
+          if gh release view windows-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload windows-latest Disableton-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit windows-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create windows-latest Disableton-windows-x64.zip --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILT_FROM" --title "Disableton for Windows (latest build)" \
+              --notes "$NOTES" --latest=false
+          fi

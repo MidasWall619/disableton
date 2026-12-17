@@ -18,8 +18,6 @@ on:
       - '**/*.md'
       - 'docs/**'
       - 'manual/**'
-      - '.github/workflows/linux-build.yml'
-      - '.github/workflows/windows-build.yml'
 
 # Write access lets each build replace the app on the repository's Releases page.
 permissions:
