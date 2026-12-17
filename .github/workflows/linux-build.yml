@@ -1,0 +1,195 @@
+# Builds Disableton for 64-bit Linux and uploads it as a downloadable AppImage: one file that
+# runs on most modern distributions (Ubuntu 24.04, Debian 13, Mint 22, Fedora 40 and newer)
+# after "chmod +x". See disableton/PLAYTEST.md.
+#
+# Runs on pull requests, on every push to main, and when someone presses "Run workflow".
+name: Linux build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+# Write access lets each build replace the download on the repository's Releases page.
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+
+jobs:
+  build-linux:
+    # Pinned, as in MAGDA's release: the AppImage needs the build host's glibc (2.39 here), and
+    # a newer runner would shut out Debian 13 and Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same submodules as the Mac build: local AI stays off, ASIO is Windows-only.
+      - name: Fetch submodules
+        run: |
+          for path in third_party/JUCE third_party/juce-llm third_party/faust \
+                      third_party/eurorack third_party/magda-sdk third_party/link \
+                      third_party/ara_sdk/ARA_API third_party/ara_sdk/ARA_Library; do
+            git submodule update --init --depth 1 "$path" || git submodule update --init "$path"
+          done
+          git -C third_party/faust submodule update --init --depth 1 libraries
+          git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
+
+      # MAGDA's release list, minus the Vulkan pieces that only local AI needs.
+      - name: Install build tools and libraries
+        run: |
+          sudo grep -rlZ 'dl\.google\.com' /etc/apt/sources.list.d/ 2>/dev/null | sudo xargs -0 -r rm -f
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config ccache \
+            libgtk-3-dev libasound2-dev libjack-jackd2-dev ladspa-sdk \
+            libcurl4-openssl-dev libfreetype6-dev libxml2-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxi-dev libxrandr-dev libxrender-dev libwebkit2gtk-4.1-dev \
+            libglu1-mesa-dev mesa-common-dev libfuse2 imagemagick
+
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "faust_sha=$(git -C third_party/faust rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "eurorack_sha=$(git -C third_party/eurorack rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "compiler=$(cc --version | head -n1 | sha1sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      # Saved even when a later step fails, so a retry doesn't recompile everything.
+      - name: Restore compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-linux-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-linux-x64-${{ steps.keys.outputs.compiler }}-
+
+      - name: Restore prebuilt Faust
+        id: faust-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/faust/build/bin
+            third_party/faust/build/lib
+          key: linux-x64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      - name: Restore prebuilt Mutable Instruments modules
+        id: mutable-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/eurorack/build/lib
+          key: linux-x64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      - name: Configure
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DMAGDA_BUILD_TESTS=OFF \
+            -DMAGDA_LOCAL_LLM=OFF \
+            -DMAGDA_HAVE_CLAP=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
+            ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build', github.workspace) || '' }}
+
+      - name: Build
+        id: build
+        run: |
+          ccache -z
+          cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(nproc)"
+          ccache -s
+
+      - name: Save compile cache
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-linux-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+
+      # Everything the build placed next to the program (sounds, presets, translations,
+      # controller scripts...) goes into the AppImage beside it, where the app looks for it.
+      - name: Package AppImage
+        run: |
+          BINARY="$(find build -path '*/magda_daw_app_artefacts/Release/Disableton' -type f -executable | head -1)"
+          test -n "$BINARY" || { find build -path '*_artefacts*' -type f -executable | head -20; exit 1; }
+          BINDIR="$(dirname "$BINARY")"
+          SCANNER="$(find build -name magda_plugin_scanner -type f -executable | head -1)"
+          test -n "$SCANNER" || { echo "::error::magda_plugin_scanner not built"; exit 1; }
+
+          APPDIR=Disableton.AppDir
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
+                   "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp -a "$BINDIR"/. "$APPDIR/usr/bin/"
+          cp "$SCANNER" "$APPDIR/usr/bin/"
+          test -f "$APPDIR/usr/bin/lang/en.json" || { echo "::error::lang/ missing"; exit 1; }
+
+          # linuxdeploy refuses icons over 512 px; ours is 1024.
+          convert disableton/assets/app_icon.png -resize 256x256 "$APPDIR/usr/share/icons/hicolor/256x256/apps/disableton.png"
+          printf '%s\n' \
+            "[Desktop Entry]" \
+            "Type=Application" \
+            "Name=Disableton" \
+            "Exec=Disableton %f" \
+            "Icon=disableton" \
+            "Categories=AudioVideo;Audio;" \
+            "Comment=Disableton music studio" \
+            > "$APPDIR/usr/share/applications/disableton.desktop"
+
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage
+          export ARCH=x86_64
+          ./linuxdeploy-x86_64.AppImage --appdir "$APPDIR" --output appimage \
+            --desktop-file "$APPDIR/usr/share/applications/disableton.desktop" \
+            --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/disableton.png" \
+            --executable "$APPDIR/usr/bin/Disableton"
+
+          OUT="Disableton-$(git rev-parse --short HEAD)-linux-x64.AppImage"
+          mv "$(ls -1 Disableton*.AppImage | head -1)" "$OUT"
+          chmod +x "$OUT"
+          ls -lh "$OUT"
+          echo "APPIMAGE=$OUT" >> "$GITHUB_ENV"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-linux
+          path: ${{ env.APPIMAGE }}
+          retention-days: 30
+          if-no-files-found: error
+
+      # One fixed download link that always gets the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/linux-latest/Disableton-linux-x64.AppImage
+      - name: Publish as the latest Linux release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp "$APPIMAGE" Disableton-linux-x64.AppImage
+          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+
+          Install: right-click Disableton-linux-x64.AppImage, allow executing as a program, double-click it.
+          Needs 64-bit Linux from 2024 or newer (Ubuntu 24.04, Mint 22, Debian 13)."
+          if gh release view linux-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload linux-latest Disableton-linux-x64.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit linux-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create linux-latest Disableton-linux-x64.AppImage --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILT_FROM" --title "Disableton for Linux (latest build)" \
+              --notes "$NOTES" --latest=false
+          fi

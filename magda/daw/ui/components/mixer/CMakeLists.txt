@@ -1,0 +1,25 @@
+target_sources(magda_daw_app PRIVATE
+    HardwareInputLevels.cpp
+    MasterChannelStrip.cpp
+    InputTypeSelector.cpp
+    MiniChainList.cpp
+    MiniChainRow.cpp
+    MixAnalysisModal.cpp
+    MixerToggleRail.cpp
+    MonitorSelector.cpp
+    RoutingSelector.cpp
+    SendRowControls.cpp
+    HardwareInputLevels.hpp
+    MasterChannelStrip.hpp
+    InputTypeSelector.hpp
+    LevelMeterClock.hpp
+    LevelMeterScale.hpp
+    MidiNoteStrip.hpp
+    MiniChainList.hpp
+    MiniChainRow.hpp
+    MixAnalysisModal.hpp
+    MixerToggleRail.hpp
+    MonitorSelector.hpp
+    RoutingSelector.hpp
+    SendRowControls.hpp
+)

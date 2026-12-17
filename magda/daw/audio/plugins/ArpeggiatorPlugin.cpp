@@ -1,0 +1,920 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "plugins/ArpeggiatorPlugin.hpp"
+
+#include <algorithm>
+#include <limits>
+
+namespace magda::daw::audio {
+
+const char* ArpeggiatorPlugin::xmlTypeName = "arpeggiator";
+
+const juce::Identifier ArpeggiatorPlugin::SettingIDs::quantize("arpQuantize");
+const juce::Identifier ArpeggiatorPlugin::SettingIDs::quantizeSub("arpQuantizeSub");
+
+namespace {
+
+/// Steps one stretch can play; a bend that rolls can put several cycles' worth in one.
+constexpr int kMaxHitsPerStretch = 256;
+
+/// Whether the host counts this MIDI source as live input. No list is
+/// "nothing is known live", never "everything is": the native engine says
+/// nothing and stamps every event 0 (#2418).
+bool isLiveSource(const DeviceProcessContext& context, std::uint32_t sourceId) {
+    return std::ranges::find(context.liveSourceIds, sourceId) != context.liveSourceIds.end();
+}
+
+/**
+ * @brief What the arp does not consume, copied onto its output in timestamp
+ *        order (#2417).
+ *
+ * Notes are the device's material: they go in and an arpeggio comes out.
+ * Everything else the channel carries -- mod wheel, expression, sustain,
+ * bend, aftertouch, program change -- is addressed to the instrument behind
+ * this one, and reaches it nowhere else: thru carries the held chord too, so
+ * a track that wants the pedal cannot have it without the notes under it.
+ *
+ * Forwarded on channel 1, the one the generated notes are on, so an
+ * instrument that keeps per-channel state applies them to what it is
+ * playing. SysEx is not forwarded: copying one allocates on the audio thread
+ * (JUCE holds anything past eight bytes on the heap), and it addresses a
+ * device rather than the notes.
+ */
+class NonNoteForwarder {
+  public:
+    /**
+     * @param in The block's MIDI input.
+     * @param blockDurationSecs The block's length, which no event is read past.
+     */
+    NonNoteForwarder(const DeviceMidiInput& in, double blockDurationSecs)
+        : in_(in), blockDurationSecs_(blockDurationSecs) {}
+
+    /**
+     * @brief Where in the block the host put an input event.
+     *
+     * The one answer the arp reads an input time by, so a forwarded message and
+     * the notes generated around it share a timeline (#2415).
+     *
+     * @param index Index into the block's MIDI input.
+     * @return Seconds from the block start: the event's timestamp, inside the
+     *         block it belongs to.
+     */
+    double timeOf(int index) const {
+        return juce::jlimit(0.0, blockDurationSecs_, in_.message(index).getTimeStamp());
+    }
+
+    /**
+     * @brief Forwards everything up to and including @p timeInBlock.
+     *
+     * A message coincident with a generated note goes out first: a controller
+     * moved on the beat belongs to the note that starts on it.
+     *
+     * @param midi Where the arp writes its output.
+     * @param timeInBlock Seconds from the block start; nothing later is
+     *                    forwarded yet.
+     */
+    void flushUpTo(DeviceMidiOutput& midi, double timeInBlock) {
+        for (const int count = in_.size(); next_ < count; ++next_) {
+            const auto& message = in_.message(next_);
+            const double time = timeOf(next_);
+            if (time > timeInBlock)
+                return;
+            // Channel messages only: getChannel() is 0 for SysEx and for
+            // everything the transport carries.
+            if (message.getChannel() == 0 || message.isNoteOnOrOff())
+                continue;
+
+            auto forwarded = message;  // short message: inline storage, no allocation
+            forwarded.setChannel(1);
+            forwarded.setTimeStamp(time);
+            midi.addEvent({std::move(forwarded), in_.sourceId(next_)});
+        }
+    }
+
+    /**
+     * @brief Forwards whatever is left of the block.
+     * @param midi Where the arp writes its output.
+     */
+    void flushRest(DeviceMidiOutput& midi) {
+        flushUpTo(midi, std::numeric_limits<double>::max());
+    }
+
+  private:
+    const DeviceMidiInput& in_;
+    double blockDurationSecs_ = 0.0;
+    int next_ = 0;
+};
+
+/// One slot's metadata. The ids, order and display ranges are pinned to what
+/// the retired host-native plugin registered, because saved links address the
+/// slots by index and projects store parameter values in display units.
+sdk::ParameterDescriptor slotInfo(int index) {
+    sdk::ParameterDescriptor info;
+    info.index = index;
+
+    switch (index) {
+        case ArpeggiatorPlugin::kPattern:
+            info.stableId = "pattern";
+            info.name = "Pattern";
+            info.scale = ParameterScale::Discrete;
+            info.minValue = 0.0f;
+            info.maxValue = 5.0f;
+            info.defaultValue = 0.0f;
+            info.choices =
+                sdk::choicesFromLabels({"Up", "Down", "Up/Down", "Down/Up", "Random", "As Played"});
+            break;
+
+        case ArpeggiatorPlugin::kRate:
+            info.stableId = "rate";
+            info.name = "Rate";
+            info.scale = ParameterScale::Discrete;
+            info.minValue = 0.0f;
+            info.maxValue = 9.0f;
+            info.defaultValue = 4.0f;  // 1/8
+            info.choices = sdk::choicesFromLabels(
+                {"1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32"});
+            break;
+
+        case ArpeggiatorPlugin::kOctaves:
+            info.stableId = "octaves";
+            info.name = "Octaves";
+            info.minValue = 1.0f;
+            info.maxValue = 4.0f;
+            info.defaultValue = 1.0f;
+            break;
+
+        case ArpeggiatorPlugin::kGate:
+            info.stableId = "gate";
+            info.name = "Gate";
+            info.minValue = 0.01f;
+            info.maxValue = 1.0f;
+            info.defaultValue = 0.8f;
+            info.displayFormat = DisplayFormat::Percent;
+            break;
+
+        case ArpeggiatorPlugin::kSwing:
+            info.stableId = "swing";
+            info.name = "Swing";
+            info.minValue = 0.0f;
+            info.maxValue = 1.0f;
+            info.defaultValue = 0.0f;
+            info.displayFormat = DisplayFormat::Percent;
+            break;
+
+        case ArpeggiatorPlugin::kBendAmount:
+            return DeviceTimeBend::amountSlot(index);
+
+        case ArpeggiatorPlugin::kBendCycles:
+            return DeviceTimeBend::cyclesSlot(index);
+
+        case ArpeggiatorPlugin::kLatch:
+            info.stableId = "latch";
+            info.name = "Latch";
+            info.scale = ParameterScale::Boolean;
+            info.minValue = 0.0f;
+            info.maxValue = 1.0f;
+            info.defaultValue = 0.0f;
+            info.choices = sdk::choicesFromLabels({"Off", "On"});
+            info.modulatable = false;
+            break;
+
+        case ArpeggiatorPlugin::kVelMode:
+            info.stableId = "velmode";
+            info.name = "Velocity Mode";
+            info.scale = ParameterScale::Discrete;
+            info.minValue = 0.0f;
+            info.maxValue = 2.0f;
+            info.defaultValue = 0.0f;
+            info.choices = sdk::choicesFromLabels({"Original", "Fixed", "Accent"});
+            break;
+
+        case ArpeggiatorPlugin::kFixedVel:
+            info.stableId = "fixedvel";
+            info.name = "Fixed Velocity";
+            info.minValue = 1.0f;
+            info.maxValue = 127.0f;
+            info.defaultValue = 100.0f;
+            break;
+
+        default:
+            break;
+    }
+
+    return info;
+}
+
+}  // namespace
+
+ArpeggiatorPlugin::ArpeggiatorPlugin() {
+    for (int index = 0; index < kNumParams; ++index) {
+        const auto info = slotInfo(index);
+        domains_[static_cast<size_t>(index)] = ParameterUtils::domainOf(info);
+        values_[static_cast<size_t>(index)] =
+            ParameterUtils::realToNormalized(info.defaultValue, ParameterUtils::domainOf(info));
+    }
+}
+
+ArpeggiatorPlugin::~ArpeggiatorPlugin() = default;
+
+sdk::ParameterDescriptor ArpeggiatorPlugin::parameterDescriptor(int index) const {
+    if (index < 0 || index >= kNumParams)
+        return {};
+    return slotInfo(index);
+}
+
+float ArpeggiatorPlugin::parameterValue(int index) const {
+    if (index < 0 || index >= kNumParams)
+        return 0.0f;
+    return values_[static_cast<size_t>(index)];
+}
+
+void ArpeggiatorPlugin::setParameterValue(int index, float value) {
+    if (index < 0 || index >= kNumParams)
+        return;
+    values_[static_cast<size_t>(index)] = juce::jlimit(0.0f, 1.0f, value);
+}
+
+float ArpeggiatorPlugin::displayValue(int index) const {
+    return ParameterUtils::normalizedToReal(values_[static_cast<size_t>(index)],
+                                            domains_[static_cast<size_t>(index)]);
+}
+
+int ArpeggiatorPlugin::displayIndex(int index) const {
+    return juce::roundToInt(displayValue(index));
+}
+
+void ArpeggiatorPlugin::prepare(const DevicePrepareContext& context) {
+    MidiMagdaDevice::prepare(context);
+    resetArpState();
+}
+
+void ArpeggiatorPlugin::reset() {
+    resetArpState();
+    clearHeldNotes();
+}
+
+sdk::RestoreResult ArpeggiatorPlugin::restoreState(const sdk::StateNode& state) {
+    if (state.has(stateKey(SettingIDs::quantize)))
+        quantize.store(static_cast<float>(state.getDouble(stateKey(SettingIDs::quantize))),
+                       std::memory_order_relaxed);
+    if (state.has(stateKey(SettingIDs::quantizeSub)))
+        quantizeSub.store(state.getInt(stateKey(SettingIDs::quantizeSub)),
+                          std::memory_order_relaxed);
+    timeBend.restore(state);
+    return sdk::RestoreResult::success();
+}
+
+// =============================================================================
+// Helpers
+// =============================================================================
+
+double ArpeggiatorPlugin::rateToBeats(Rate r) {
+    switch (r) {
+        case Rate::DottedQuarter:
+            return 1.5;
+        case Rate::Quarter:
+            return 1.0;
+        case Rate::TripletQuarter:
+            return 2.0 / 3.0;
+        case Rate::DottedEighth:
+            return 0.75;
+        case Rate::Eighth:
+            return 0.5;
+        case Rate::TripletEighth:
+            return 1.0 / 3.0;
+        case Rate::DottedSixteenth:
+            return 0.375;
+        case Rate::Sixteenth:
+            return 0.25;
+        case Rate::TripletSixteenth:
+            return 0.5 / 3.0;
+        case Rate::ThirtySecond:
+            return 0.125;
+        default:
+            return 0.5;
+    }
+}
+
+void ArpeggiatorPlugin::addHeldNote(int noteNumber, int velocity, bool fromLiveSource,
+                                    std::uint32_t sourceId) {
+    for (int i = 0; i < heldCount_; ++i) {
+        auto& held = heldNotes_[static_cast<size_t>(i)];
+        if (held.noteNumber == noteNumber) {
+            // The pattern already has this pitch; this is another holder of
+            // it, not another note.
+            ++(fromLiveSource ? held.liveHolds : held.hostHolds);
+            (fromLiveSource ? held.liveSourceId : held.hostSourceId) = sourceId;
+            return;
+        }
+    }
+    if (heldCount_ < MAX_HELD) {
+        heldNotes_[static_cast<size_t>(heldCount_)] = {noteNumber,
+                                                       velocity,
+                                                       nextOrder_++,
+                                                       fromLiveSource ? 1 : 0,
+                                                       fromLiveSource ? 0 : 1,
+                                                       fromLiveSource ? sourceId : 0,
+                                                       fromLiveSource ? 0 : sourceId};
+        ++heldCount_;
+    }
+}
+
+void ArpeggiatorPlugin::releaseHeldNote(int noteNumber, bool fromLiveSource,
+                                        bool removeWhenUnheld) {
+    for (int i = 0; i < heldCount_; ++i) {
+        auto& held = heldNotes_[static_cast<size_t>(i)];
+        if (held.noteNumber != noteNumber)
+            continue;
+        auto& holds = fromLiveSource ? held.liveHolds : held.hostHolds;
+        if (holds > 0)
+            --holds;
+        if (removeWhenUnheld && held.liveHolds == 0 && held.hostHolds == 0)
+            removeHeldNoteAt(i);
+        return;
+    }
+}
+
+void ArpeggiatorPlugin::retainLiveHeldNotes() {
+    int kept = 0;
+    int holds = 0;
+    for (int i = 0; i < heldCount_; ++i) {
+        auto note = heldNotes_[static_cast<size_t>(i)];
+        if (note.liveHolds == 0)
+            continue;
+        // Whatever the host was holding it is withdrawing, and re-asserts on
+        // the same buffer what should still sound.
+        note.hostHolds = 0;
+        note.hostSourceId = 0;
+        holds += note.liveHolds;
+        heldNotes_[static_cast<size_t>(kept++)] = note;
+    }
+    heldCount_ = kept;
+    // Keys, not pitches: two inputs on one pitch stay held when one lets go.
+    physicallyHeldCount_ = holds;
+    latchedSetStale_ = false;
+    if (kept == 0)
+        nextOrder_ = 0;
+}
+
+void ArpeggiatorPlugin::removeHeldNoteAt(int index) {
+    // Swap with last
+    if (index < heldCount_ - 1)
+        heldNotes_[static_cast<size_t>(index)] = heldNotes_[static_cast<size_t>(heldCount_ - 1)];
+    --heldCount_;
+}
+
+void ArpeggiatorPlugin::clearHeldNotes() {
+    heldCount_ = 0;
+    physicallyHeldCount_ = 0;
+    latchedSetStale_ = false;
+    nextOrder_ = 0;
+}
+
+int ArpeggiatorPlugin::takeSoundingNote() {
+    const int note = lastPlayedNote_;
+    lastPlayedNote_ = -1;
+    lastNoteOffBeat_ = -1.0;
+    clearMidiOutDisplay();
+    return note;
+}
+
+int ArpeggiatorPlugin::resetArpState() {
+    const int note = takeSoundingNote();
+    arpOriginBeat_ = -1.0;
+    lastBlockEndBeat_ = -1.0;
+    wasPlaying_ = false;
+    currentPlayStep_.store(-1, std::memory_order_relaxed);
+    currentSeqLength_.store(0, std::memory_order_relaxed);
+    return note;
+}
+
+ArpeggiatorPlugin::ExpandedSequence ArpeggiatorPlugin::buildSequence() const {
+    ExpandedSequence seq;
+    if (heldCount_ == 0)
+        return seq;
+
+    auto pat = static_cast<Pattern>(displayIndex(kPattern));
+    int octaves = juce::jlimit(1, 4, displayIndex(kOctaves));
+
+    // Copy held notes for sorting
+    std::array<HeldNote, MAX_HELD> sorted{};
+    for (int i = 0; i < heldCount_; ++i)
+        sorted[static_cast<size_t>(i)] = heldNotes_[static_cast<size_t>(i)];
+
+    // Sort based on pattern
+    if (pat == Pattern::AsPlayed) {
+        std::sort(sorted.begin(), sorted.begin() + heldCount_,
+                  [](const HeldNote& a, const HeldNote& b) { return a.order < b.order; });
+    } else {
+        std::sort(sorted.begin(), sorted.begin() + heldCount_,
+                  [](const HeldNote& a, const HeldNote& b) { return a.noteNumber < b.noteNumber; });
+    }
+
+    // Expand across octaves
+    for (int oct = 0; oct < octaves; ++oct) {
+        for (int i = 0; i < heldCount_; ++i) {
+            int note = sorted[static_cast<size_t>(i)].noteNumber + oct * 12;
+            if (note > 127)
+                break;
+            if (seq.length >= static_cast<int>(seq.notes.size()))
+                break;
+            auto expanded = sorted[static_cast<size_t>(i)];
+            expanded.noteNumber = note;
+            seq.notes[static_cast<size_t>(seq.length)] = expanded;
+            ++seq.length;
+        }
+    }
+
+    // Reverse for Down pattern
+    if (pat == Pattern::Down) {
+        std::reverse(seq.notes.begin(), seq.notes.begin() + seq.length);
+    }
+    // UpDown: append reverse (excluding last to avoid double)
+    else if (pat == Pattern::UpDown && seq.length > 1) {
+        int origLen = seq.length;
+        for (int i = origLen - 2; i >= 0; --i) {
+            if (seq.length >= static_cast<int>(seq.notes.size()))
+                break;
+            seq.notes[static_cast<size_t>(seq.length)] = seq.notes[static_cast<size_t>(i)];
+            ++seq.length;
+        }
+    }
+    // DownUp: reverse then append forward (excluding first)
+    else if (pat == Pattern::DownUp && seq.length > 1) {
+        std::reverse(seq.notes.begin(), seq.notes.begin() + seq.length);
+        int origLen = seq.length;
+        for (int i = 1; i < origLen; ++i) {
+            if (seq.length >= static_cast<int>(seq.notes.size()))
+                break;
+            // Forward order = reversed array from index 1
+            seq.notes[static_cast<size_t>(seq.length)] =
+                seq.notes[static_cast<size_t>(origLen - 1 - i)];
+            ++seq.length;
+        }
+    }
+
+    return seq;
+}
+
+// =============================================================================
+// Audio thread
+// =============================================================================
+
+/**
+ * @brief What one process() call holds still.
+ *
+ * The parameters are read once, here: a block is one position for every slot,
+ * whatever the input does inside it. What changes inside a block is what the
+ * player holds, and that belongs to the stretches below.
+ */
+struct ArpeggiatorPlugin::BlockScope {
+    DeviceProcessContext& context;
+    const DeviceMidiInput& in;
+    DeviceMidiOutput& midi;
+    NonNoteForwarder forward;
+
+    double blockDurationSecs = 0.0;
+    bool isLatched = false;
+
+    /// The transport's clock, against the free-running one a stopped transport
+    /// leaves the arp on.
+    bool onTransportClock = false;
+    double blockStartBeat = 0.0;
+    double blockEndBeat = 0.0;
+
+    Pattern pattern = Pattern::Up;
+    double stepBeats = 0.5;
+    float gate = 1.0f;
+    float swing = 0.0f;
+    VelocityMode velocityMode = VelocityMode::Original;
+    int fixedVelocity = 100;
+    float quantizeAmount = 0.0f;
+    int quantizeSubdivisions = 16;
+    sdk::sequencer::TimeBend bend;
+    /// One pass of the bend, in the block's meter.
+    double bendCycleBeats = 4.0;
+
+    /**
+     * @brief Where in the block the host put an input event.
+     * @param index Index into the block's MIDI input.
+     * @return Seconds from the block start.
+     */
+    double eventTime(int index) const {
+        return forward.timeOf(index);
+    }
+
+    /**
+     * @brief Emits an event the arp generated, behind the non-note traffic that
+     *        precedes it.
+     * @param message The event; its timestamp is set from @p timeInBlock.
+     * @param timeInBlock Seconds from the block start.
+     * @param sourceId The provenance to stamp it with.
+     */
+    void addTimedMessage(juce::MidiMessage message, double timeInBlock, std::uint32_t sourceId) {
+        forward.flushUpTo(midi, timeInBlock);
+        message.setTimeStamp(timeInBlock);
+        midi.addEvent({std::move(message), sourceId});
+    }
+
+    /**
+     * @brief Emits a note-off, or nothing when @p noteNumber is negative.
+     * @param noteNumber The note to close, or -1 for none.
+     * @param timeInBlock Seconds from the block start.
+     * @param sourceId The provenance its note-on carried.
+     */
+    void emitNoteOff(int noteNumber, double timeInBlock, std::uint32_t sourceId) {
+        if (noteNumber < 0)
+            return;
+        forward.flushUpTo(midi, timeInBlock);
+        sendNoteOff(midi, noteNumber, sourceId, timeInBlock);
+    }
+};
+
+/**
+ * @brief One stretch of a block over which the held notes do not change.
+ *
+ * The block is cut where the input changes what is held (#2415) and each piece
+ * walks its own steps against its own span, so a step plays the chord that was
+ * down when it sounded.
+ */
+struct ArpeggiatorPlugin::Stretch {
+    const BlockScope& block;
+
+    double startSecs = 0.0;
+    double endSecs = 0.0;
+    double durationSecs = 0.0;
+    double startBeat = 0.0;
+    double endBeat = 0.0;
+
+    /// The grid the walk is anchored to, and the notes it steps through.
+    double originBeat = 0.0;
+    ExpandedSequence seq;
+    /// One full pass through the sequence.
+    double cycleBeats = 0.0;
+
+    /**
+     * @brief Where a beat inside this stretch lands in the block.
+     * @param beat A beat between startBeat and endBeat.
+     * @return Seconds from the block start.
+     */
+    double timeOf(double beat) const {
+        return startSecs + (beat - startBeat) / (endBeat - startBeat) * durationSecs;
+    }
+};
+
+void ArpeggiatorPlugin::closeSoundingNote(BlockScope& block, double timeInBlock) {
+    const std::uint32_t source = lastPlayedSourceId_;
+    block.emitNoteOff(takeSoundingNote(), timeInBlock, source);
+}
+
+void ArpeggiatorPlugin::restartAt(BlockScope& block, double timeInBlock) {
+    const std::uint32_t source = lastPlayedSourceId_;
+    block.emitNoteOff(resetArpState(), timeInBlock, source);
+    freeRunSamples_ = 0.0;
+}
+
+void ArpeggiatorPlugin::applyInputEvent(BlockScope& block, int index, double timeInBlock) {
+    const auto& msg = block.in.message(index);
+    const auto sourceId = block.in.sourceId(index);
+    const bool fromLiveSource = isLiveSource(block.context, sourceId);
+
+    if (msg.isNoteOn()) {
+        ++physicallyHeldCount_;
+
+        // Latch: if old set is stale (all keys were released), clear before adding
+        if (block.isLatched && latchedSetStale_) {
+            heldCount_ = 0;
+            nextOrder_ = 0;
+            latchedSetStale_ = false;
+        }
+
+        const bool wasEmpty = (heldCount_ == 0);
+        addHeldNote(msg.getNoteNumber(), msg.getVelocity(), fromLiveSource, sourceId);
+        if (wasEmpty && heldCount_ > 0)
+            restartAt(block, timeInBlock);
+    } else if (msg.isNoteOff()) {
+        --physicallyHeldCount_;
+        physicallyHeldCount_ = std::max(physicallyHeldCount_, 0);
+
+        // Latch keeps the note in the pattern and only marks the set stale once
+        // every key is up.
+        releaseHeldNote(msg.getNoteNumber(), fromLiveSource, !block.isLatched);
+        if (block.isLatched && physicallyHeldCount_ == 0)
+            latchedSetStale_ = true;
+    } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
+        clearHeldNotes();
+        restartAt(block, timeInBlock);
+    }
+}
+
+void ArpeggiatorPlugin::walkSteps(BlockScope& block, const Stretch& stretch) {
+    // Tick k sits k steps after the origin, odd ones swung in pattern time, and plays where the
+    // bend's read head crosses it (#3044). Nothing carries between stretches: each plays the hits
+    // that land in it, so the host's cuts never change what plays.
+    const double origin = stretch.originBeat;
+    const double stepBeats = block.stepBeats;
+    const double swingBeats = static_cast<double>(block.swing) * stepBeats * 0.5;
+    const double quantize = static_cast<double>(block.quantizeAmount);
+    const double grid = quantize > 0.0 && block.quantizeSubdivisions > 0
+                            ? block.bendCycleBeats / block.quantizeSubdivisions
+                            : 0.0;
+    const double reach = grid > 0.0 ? 0.5 * grid * quantize : 0.0;
+    const double from = stretch.startBeat - origin;
+    const double to = stretch.endBeat - origin;
+
+    const auto ticks = [&](double lo, double hi, const auto& visit) {
+        auto k = std::max<long long>(
+            0, static_cast<long long>(std::floor((lo - swingBeats) / stepBeats)) - 1);
+        for (; static_cast<double>(k) * stepBeats <= hi; ++k)
+            visit(static_cast<double>(k) * stepBeats + (k % 2 != 0 ? swingBeats : 0.0), k);
+    };
+
+    struct Hit {
+        double beat;
+        long long tick;
+    };
+    std::array<Hit, kMaxHitsPerStretch> hits{};
+    int count = 0;
+    sdk::sequencer::forEachBentHit(block.bend, block.bendCycleBeats, from - reach, to + reach,
+                                   ticks, [&](double real, long long tick) {
+                                       double beat = real;
+                                       if (grid > 0.0)
+                                           beat +=
+                                               (std::round(beat / grid) * grid - beat) * quantize;
+                                       if (beat >= from && beat < to && count < kMaxHitsPerStretch)
+                                           hits[static_cast<size_t>(count++)] = {beat, tick};
+                                   });
+    // A falling bend emits later ticks first; insertion sort keeps ties in order, unallocated.
+    for (int i = 1; i < count; ++i) {
+        const auto held = hits[static_cast<size_t>(i)];
+        int j = i - 1;
+        for (; j >= 0 && hits[static_cast<size_t>(j)].beat > held.beat; --j)
+            hits[static_cast<size_t>(j + 1)] = hits[static_cast<size_t>(j)];
+        hits[static_cast<size_t>(j + 1)] = held;
+    }
+
+    for (int h = 0; h < count; ++h) {
+        const double stepBeat = origin + hits[static_cast<size_t>(h)].beat;
+        const long long tick = hits[static_cast<size_t>(h)].tick;
+
+        const double timeInBlock = std::max(stretch.startSecs, stretch.timeOf(stepBeat));
+
+        // Note-off for previous note
+        if (lastPlayedNote_ >= 0) {
+            block.addTimedMessage(juce::MidiMessage::noteOff(1, lastPlayedNote_), timeInBlock,
+                                  lastPlayedSourceId_);
+            lastPlayedNote_ = -1;
+        }
+
+        // Determine which note to play
+        int stepIdx = 0;
+        if (block.pattern == Pattern::Random) {
+            stepIdx = arpRandom_.nextInt(stretch.seq.length);
+        } else {
+            stepIdx = static_cast<int>(tick % stretch.seq.length);
+        }
+
+        const auto& note = stretch.seq.notes[static_cast<size_t>(stepIdx)];
+
+        // Determine velocity
+        int vel = note.velocity;
+        if (block.velocityMode == VelocityMode::Fixed) {
+            vel = block.fixedVelocity;
+        } else if (block.velocityMode == VelocityMode::Accent) {
+            vel = (tick % 4 == 0) ? juce::jmin(127, note.velocity + 30) : note.velocity;
+        }
+
+        // The time bend's dynamics scale it as it plays, read at the tick's own grid step,
+        // unswung (#3225).
+        if (const auto& dynamics = block.bend.dynamics) {
+            const auto level =
+                dynamics->level(0, sdk::sequencer::figureStep(static_cast<double>(tick) * stepBeats,
+                                                              block.bendCycleBeats, stepBeats));
+            vel = std::clamp(static_cast<int>(std::lround(vel * level)), 1, 127);
+        }
+
+        // Note-on, carrying the provenance of whoever holds the pitch, so a
+        // device behind this one reads it the way this one does (#2416).
+        const std::uint32_t noteSource = note.liveHolds > 0 ? note.liveSourceId : note.hostSourceId;
+        block.addTimedMessage(
+            juce::MidiMessage::noteOn(1, note.noteNumber, static_cast<juce::uint8>(vel)),
+            timeInBlock, noteSource);
+
+        lastPlayedNote_ = note.noteNumber;
+        lastPlayedSourceId_ = noteSource;
+        setMidiOutDisplay(note.noteNumber, vel);
+
+        // Schedule note-off
+        const double noteOffBeat = stepBeat + block.stepBeats * static_cast<double>(block.gate);
+        if (noteOffBeat < stretch.endBeat) {
+            block.addTimedMessage(juce::MidiMessage::noteOff(1, note.noteNumber),
+                                  stretch.timeOf(noteOffBeat), noteSource);
+            lastPlayedNote_ = -1;
+            lastNoteOffBeat_ = -1.0;
+            clearMidiOutDisplay();
+        } else {
+            // Note-off in a later stretch, or a later block
+            lastNoteOffBeat_ = noteOffBeat;
+        }
+
+        currentPlayStep_.store(static_cast<int>(tick % stretch.seq.length),
+                               std::memory_order_relaxed);
+        currentSeqLength_.store(stretch.seq.length, std::memory_order_relaxed);
+    }
+
+    if (block.bendCycleBeats > 0.0) {
+        const double cycles = to / block.bendCycleBeats;
+        displayedBendPhase_.store(static_cast<float>(cycles - std::floor(cycles)),
+                                  std::memory_order_relaxed);
+    }
+}
+
+void ArpeggiatorPlugin::playStretch(BlockScope& block, double startSecs, double endSecs) {
+    // Nothing to play: close what is sounding and idle the clock.
+    if (heldCount_ == 0 || (!block.context.isPlaying && physicallyHeldCount_ <= 0)) {
+        closeSoundingNote(block, startSecs);
+        freeRunSamples_ = 0.0;
+        lastBlockEndBeat_ = -1.0;
+        return;
+    }
+
+    Stretch stretch{.block = block};
+    stretch.startSecs = startSecs;
+    stretch.endSecs = endSecs;
+    stretch.durationSecs = endSecs - startSecs;
+    if (stretch.durationSecs <= 0.0)
+        return;
+
+    if (block.onTransportClock) {
+        // The block's span, divided the way the output timestamps are computed:
+        // a beat and a time within the block are each other's inverse.
+        const double beats = block.blockEndBeat - block.blockStartBeat;
+        stretch.startBeat = block.blockStartBeat + (startSecs / block.blockDurationSecs) * beats;
+        stretch.endBeat = block.blockStartBeat + (endSecs / block.blockDurationSecs) * beats;
+    } else {
+        // Free-running clock — get tempo from timeline position 0
+        const double bpm =
+            block.context.tempoMap != nullptr ? block.context.tempoMap->bpmAtSeconds(0.0) : 120.0;
+        const double beatsPerSample = bpm / (60.0 * sampleRate_);
+        stretch.startBeat = freeRunSamples_ * beatsPerSample;
+        freeRunSamples_ += stretch.durationSecs * sampleRate_;
+        stretch.endBeat = freeRunSamples_ * beatsPerSample;
+    }
+
+    if (stretch.endBeat <= stretch.startBeat)
+        return;
+
+    // Seeks, loop wraps and the switch between the two clocks all arrive as a
+    // stretch that does not continue the last one. Only some of them reach the
+    // device as a panic and a loop wrap reaches it as nothing at all, so the
+    // timeline is what the walk trusts (#2416).
+    constexpr double kContiguousBeats = 1.0e-3;
+    if (lastBlockEndBeat_ < 0.0 ||
+        std::abs(stretch.startBeat - lastBlockEndBeat_) > kContiguousBeats) {
+        closeSoundingNote(block, startSecs);
+        arpOriginBeat_ = -1.0;
+    }
+    lastBlockEndBeat_ = stretch.endBeat;
+
+    stretch.seq = buildSequence();
+    if (stretch.seq.length == 0)
+        return;
+    stretch.cycleBeats = stretch.seq.length * block.stepBeats;
+
+    // Anchor on the grid at the point the pattern starts from, which is where
+    // the chord arrived rather than wherever its block began.
+    if (arpOriginBeat_ < 0.0)
+        arpOriginBeat_ = std::floor(stretch.startBeat / block.stepBeats) * block.stepBeats;
+    stretch.originBeat = arpOriginBeat_;
+
+    // The note-off an earlier stretch scheduled into this one.
+    if (lastPlayedNote_ >= 0 && lastNoteOffBeat_ >= 0.0 && lastNoteOffBeat_ < stretch.endBeat) {
+        block.addTimedMessage(juce::MidiMessage::noteOff(1, lastPlayedNote_),
+                              std::max(startSecs, stretch.timeOf(lastNoteOffBeat_)),
+                              lastPlayedSourceId_);
+        lastPlayedNote_ = -1;
+        lastNoteOffBeat_ = -1.0;
+        clearMidiOutDisplay();
+    }
+
+    walkSteps(block, stretch);
+}
+
+void ArpeggiatorPlugin::process(DeviceProcessContext& context) {
+    if (context.midiIn == nullptr || context.midiOut == nullptr || context.numSamples() <= 0)
+        return;
+
+    // The host pushed the modulated slot positions before this call; publish
+    // the bend amount for the UI curve display (see displayedBendAmount_).
+    displayedBendAmount_.store(displayValue(kBendAmount), std::memory_order_relaxed);
+
+    const double blockDurationSecs = static_cast<double>(context.numSamples()) / sampleRate_;
+    const bool onTransportClock = context.isPlaying && context.tempoMap != nullptr;
+
+    const DeviceMidiInput midiIn(*context.midiIn, sampleRate_);
+    DeviceMidiOutput midiOut(*context.midiOut, sampleRate_);
+
+    BlockScope block{
+        .context = context,
+        .in = midiIn,
+        .midi = midiOut,
+        .forward = NonNoteForwarder(midiIn, blockDurationSecs),
+        .blockDurationSecs = blockDurationSecs,
+        .isLatched = displayValue(kLatch) >= 0.5f,
+        .onTransportClock = onTransportClock,
+        .blockStartBeat =
+            onTransportClock ? context.tempoMap->beatsAtSeconds(context.timelineStartSeconds) : 0.0,
+        .blockEndBeat =
+            onTransportClock ? context.tempoMap->beatsAtSeconds(context.timelineEndSeconds) : 0.0,
+        .pattern = static_cast<Pattern>(displayIndex(kPattern)),
+        .stepBeats = rateToBeats(static_cast<Rate>(displayIndex(kRate))),
+        .gate = juce::jlimit(0.01f, 1.0f, displayValue(kGate)),
+        .swing = juce::jlimit(0.0f, 1.0f, displayValue(kSwing)),
+        .velocityMode = static_cast<VelocityMode>(displayIndex(kVelMode)),
+        .fixedVelocity = juce::jlimit(1, 127, displayIndex(kFixedVel)),
+        .quantizeAmount = juce::jlimit(0.0f, 1.0f, quantize.load(std::memory_order_relaxed)),
+        .quantizeSubdivisions = juce::jlimit(16, 512, quantizeSub.load(std::memory_order_relaxed)),
+        .bend = timeBend.forBlock(displayValue(kBendAmount), displayIndex(kBendCycles)),
+    };
+    const double beatsPerBar =
+        onTransportClock ? context.tempoMap->beatsPerBarAtSeconds(context.timelineStartSeconds)
+                         : 4.0;
+    block.bendCycleBeats = block.bend.cycleBeats(beatsPerBar);
+    displayedCycleBeats_.store(static_cast<float>(block.bendCycleBeats), std::memory_order_relaxed);
+    displayedStepBeats_.store(static_cast<float>(block.stepBeats), std::memory_order_relaxed);
+    displayedBeatsPerBar_.store(static_cast<float>(beatsPerBar), std::memory_order_relaxed);
+
+    // What the arp passes on rather than consumes, emitted beside the notes it
+    // generates. The guard covers the returns below: a block the arp leaves
+    // early is still a block the instrument behind it is owed its pedal on.
+    const juce::ScopeGuard forwardRest{[&] { block.forward.flushRest(block.midi); }};
+
+    // --- 1. The buffer's panic, which the host raises for the block ---
+    // Hosts raise this without a CC event, on a playhead jump or a track they
+    // just muted, and then re-assert whatever should be sounding at the new
+    // position without a note-off for what should not. So the host's notes go
+    // and come back on the same buffer, while keys proven to be a player's are
+    // not the host's to withdraw (#2416).
+    const bool inputPanic = block.in.isAllNotesOff();
+    block.midi.setAllNotesOff(inputPanic);
+    if (inputPanic) {
+        closeSoundingNote(block, 0.0);
+        retainLiveHeldNotes();
+    }
+
+    // --- 2. Transport transitions ---
+    if (context.isPlaying && !wasPlaying_) {
+        // The transport and the free-running clock are different clocks, so the
+        // walk re-anchors below instead of carrying its step across.
+        lastBlockEndBeat_ = -1.0;
+    } else if (!context.isPlaying && wasPlaying_) {
+        // Keys under the player's fingers keep the arp free-running; notes a
+        // clip left behind are dropped, because their note-off is never coming
+        // once the transport stops (#2416).
+        closeSoundingNote(block, 0.0);
+        retainLiveHeldNotes();
+        resetArpState();
+        freeRunSamples_ = 0.0;
+    }
+
+    // --- 3. The block, cut where the input changes what is held ---
+    // The pattern the arp plays from a given instant is the one its input had
+    // at that instant: a latch replacement or a panic nine tenths of the way
+    // through a block leaves the steps before it alone (#2415).
+    const int incomingCount = block.in.size();
+    int nextEvent = 0;
+    double stretchStartSecs = 0.0;
+    for (;;) {
+        // Everything the host stamped at this instant, before anything is
+        // played for it.
+        while (nextEvent < incomingCount) {
+            const auto& msg = block.in.message(nextEvent);
+            const bool changesPattern =
+                msg.isNoteOnOrOff() || msg.isAllNotesOff() || msg.isAllSoundOff();
+            if (!changesPattern) {
+                ++nextEvent;  // the forwarder carries it, in its own time
+                continue;
+            }
+            if (block.eventTime(nextEvent) > stretchStartSecs)
+                break;
+            applyInputEvent(block, nextEvent, stretchStartSecs);
+            ++nextEvent;
+        }
+
+        playStretch(block, stretchStartSecs,
+                    nextEvent < incomingCount ? block.eventTime(nextEvent) : blockDurationSecs);
+
+        // Input stamped at or past the block end still changes what the next
+        // block holds; it just has no stretch of this one left to play in.
+        if (nextEvent >= incomingCount)
+            break;
+        stretchStartSecs = block.eventTime(nextEvent);
+    }
+
+    // Re-asserted rather than left to whichever input event ran last: a chord
+    // arriving mid-block resets the walk, and the walk's reset clears this too.
+    wasPlaying_ = context.isPlaying;
+}
+
+}  // namespace magda::daw::audio

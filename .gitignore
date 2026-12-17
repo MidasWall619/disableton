@@ -1,13 +1,156 @@
-# Build output
-build/
+# Environment variables
+.env
+.venv*/
+graphify-out/
+
+# Build directories
 cmake-build-*/
-*.app/
+build/
+Build/
+
+# IDE files
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*.swo
+*~
 
 # macOS
 .DS_Store
+*.dSYM/
 
-# Editors
-.vscode/
-.idea/
+# Certificates
+*.p12
+
+# Clangd
+.cache/
+
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+!magda/daw/audio/faust_dsp/lib/*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# debug information files
+*.dwo
+
+# CMake
+CMakeCache.txt
+CMakeFiles
+CMakeScripts
+Testing
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps
+CPackConfig.cmake
+CPackSourceConfig.cmake
+_CPack_Packages/
+
+# Stray generated build artifacts that occasionally land in the source
+# tree instead of cmake-build-*/. The real outputs live in the build
+# directory; if you see one of these in `git status`, delete it.
+magda/daw/generated/
+tests/*_include-*.cmake
+tests/*_tests-*.cmake
+
+# Catch2
+catch2-*
+
+# JUCE
+JuceLibraryCode/
+Builds/
+*.jucer.bak
+.mcp.json
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# CodeQL
+_codeql_detected_source_root
+
+# User-specific config files
+magda_config.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.Python
+
+# Vibe Artifacts
+.vibe_artifacts/
+
+# MkDocs build output
+manual/site/
+LUCATHINKPAD.log
+
+# winbuild.ps1 / winbuild.sh tee log
+build.log
+
+# Local audio fixtures for exploratory mix-analysis tests (large, not tracked)
+tests/fixtures/audio/
+
+# Exploratory mix-analysis run output (regenerated, not tracked)
+mix-analysis-*.txt
+
+# Local fine-tuned model weights (multi-GB, never commit)
+*.gguf
+
+# Local exploratory scratch dir at repo root (not tracked). Anchored to root so
+# it never clobbers a nested eval/ inside a tracked prototype.
+/eval/
+
+# Local app export artifact
+MAGDA.zip
+
+# Local working notes for a slice, not part of the repository.
+PLAN-*.md
+HANDOFF-*.md
+/build-wasm-devices/
+
+# Disableton additions
 *.xcuserstate
 xcuserdata/

@@ -1,0 +1,36 @@
+[submodule "third_party/asiosdk"]
+	path = third_party/asiosdk
+	url = https://github.com/audiosdk/asio.git
+[submodule "third_party/juce-llm"]
+	path = third_party/juce-llm
+	url = https://github.com/Conceptual-Machines/juce-llm.git
+[submodule "third_party/llama.cpp"]
+	path = third_party/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git
+[submodule "third_party/faust"]
+	path = third_party/faust
+	url = https://github.com/Conceptual-Machines/faust.git
+[submodule "third_party/eurorack"]
+	path = third_party/eurorack
+	url = https://github.com/Conceptual-Machines/eurorack.git
+	branch = magda
+[submodule "third_party/JUCE"]
+	path = third_party/JUCE
+	url = https://github.com/juce-framework/JUCE.git
+	branch = develop
+	ignore = dirty
+[submodule "third_party/magda-sdk"]
+	path = third_party/magda-sdk
+	url = https://github.com/Conceptual-Machines/magda-sdk.git
+[submodule "third_party/ara_sdk/ARA_API"]
+	path = third_party/ara_sdk/ARA_API
+	url = https://github.com/Celemony/ARA_API.git
+[submodule "third_party/ara_sdk/ARA_Library"]
+	path = third_party/ara_sdk/ARA_Library
+	url = https://github.com/Celemony/ARA_Library.git
+[submodule "third_party/link"]
+	path = third_party/link
+	url = https://github.com/Ableton/link.git
+[submodule "third_party/whisper.cpp"]
+	path = third_party/whisper.cpp
+	url = https://github.com/ggml-org/whisper.cpp.git

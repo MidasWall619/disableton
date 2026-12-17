@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "../../core/aliases/TargetResolver.hpp"
+
+namespace magda {
+
+// ============================================================================
+// ControllerParamWriter (abstract)
+// ============================================================================
+
+/**
+ * @brief Abstract base for writing a normalized value to a resolved parameter target.
+ *
+ * The default implementation writes through TrackManager, using the live
+ * parameter description supplied by the active engine. Called on the message
+ * thread.
+ */
+class ControllerParamWriter {
+  public:
+    virtual ~ControllerParamWriter() = default;
+
+    /**
+     * @brief Write a normalized value to the resolved target.
+     *
+     * @param resolved  Fully resolved device + param index.
+     * @param value     Normalized float in [0, 1].
+     *
+     * Must be called on the message thread.
+     */
+    virtual void write(const ResolveResult& resolved, float value) = 0;
+};
+
+// ============================================================================
+// DefaultControllerParamWriter
+// ============================================================================
+
+/**
+ * @brief Production param writer.
+ */
+class DefaultControllerParamWriter : public ControllerParamWriter {
+  public:
+    DefaultControllerParamWriter() = default;
+
+    void write(const ResolveResult& resolved, float value) override;
+
+  private:
+    void writePluginParam(const ControlTarget& target, float clamped);
+    static void writeMacro(const ControlTarget& target, float clamped);
+    static void writeModParam(const ControlTarget& target, float clamped);
+    static void writeTrackLevel(const ControlTarget& target, float clamped);
+    static void writeSendLevel(const ControlTarget& target, float clamped);
+};
+
+}  // namespace magda

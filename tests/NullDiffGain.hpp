@@ -1,0 +1,211 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include "core/DeviceInfo.hpp"
+#include "core/TypeIds.hpp"
+
+/**
+ * @file NullDiffGain.hpp
+ * @brief The one device the corpus runs, and the contract that makes its
+ *        renders comparable (#2123).
+ *
+ * A parameter nothing reads is a parameter nothing can compare, so this is the
+ * smallest device that has one. One parameter, linear, zero to one, applied as
+ * a gain, so what it renders is the value of its own parameter and a case that
+ * plays a constant into it draws the curve directly. It is written for the
+ * corpus from one contract.
+ *
+ * The law: a gain of `v` multiplies by `v`, with no smoothing, because a
+ * smoother is state and two smoothers primed differently never agree.
+ *
+ * The engine reads the value at the sample being written, which is what keeps
+ * a render a function of timeline position (#2078). Every `param.*` case steps
+ * its curves on the half beat and lands its impulses on the beat, so the
+ * material is silent wherever a block-boundary reader could disagree.
+ */
+
+namespace magda::nulldiff {
+
+/// The device's id in the app's internal registry. Hidden from the browser and
+/// only ever inside a test binary.
+inline constexpr const char* kGainPluginId = "nulldiffgain";
+
+/// A MIDI-driven instrument, for the cases that need one to make a sound
+/// (#2139).
+///
+/// Not a gain: a multi-out instrument is the one device whose extra pairs
+/// exist at all, and an instrument generates rather than processes. The plan
+/// agrees -- an injector reads no bus -- so a device that multiplied its input
+/// would have nothing to multiply.
+///
+/// What it generates is driven by MIDI rather than by a clock, so the case
+/// rests on something the corpus already pins: a clip's MIDI reaches a device
+/// at a known sample (the `midi.*` cases).
+///
+/// The law: on every note-on, one sample at `velocity / 127`
+/// into both channels of pair 0, and half of that into both channels of pair
+/// 1. Nothing else -- no note-off, no envelope, no decay. An impulse is the
+/// corpus's material for anything that has to be exact, and a pair that
+/// carries half of the other is what lets a case say which pair reached which
+/// track.
+inline constexpr const char* kSynthPluginId = "nulldiffsynth";
+
+/// The same instrument with two further channels, for the multi-out case.
+inline constexpr const char* kMultiOutPluginId = "nulldiffmultiout";
+
+/// What pair 1 carries, relative to pair 0.
+inline constexpr float kMultiOutSecondPairScale = 0.5f;
+
+/// The same device, one channel wide (#2139).
+///
+/// A separate registration rather than a flag on the one above, because what
+/// makes a device mono is what it reports when the graph asks how many channels
+/// it has, and that is a property of the type.
+///
+/// The DSP is identical, which is the point: what a mono case measures is the
+/// bus narrowing and widening around the device, and a device that also sounded
+/// different would put a second variable in it.
+inline constexpr const char* kMonoGainPluginId = "nulldiffmonogain";
+
+/// The one parameter it has. Index zero, because a device reads its own
+/// parameters by the index it declared them at.
+inline constexpr int kGainParamIndex = 0;
+
+/// Unity, so a device nobody automated, modulated or linked is inaudible.
+inline constexpr float kGainDefault = 1.0f;
+
+/// The model parameter. The model range is the device's own range, so no
+/// conversion sits between them for the residual to measure.
+inline magda::ParameterInfo gainParameter(float value = kGainDefault) {
+    magda::ParameterInfo info;
+    info.paramIndex = kGainParamIndex;
+    info.stableId = "gain";
+    info.name = "Gain";
+    info.minValue = 0.0f;
+    info.maxValue = 1.0f;
+    info.defaultValue = kGainDefault;
+    info.currentValue = value;
+    info.teMinValue = 0.0f;
+    info.teMaxValue = 1.0f;
+    info.scale = magda::ParameterScale::Linear;
+    return info;
+}
+
+/**
+ * @brief The model device, with its parameter at @p value.
+ *
+ * `format` is Internal and says so: the block-size gate reads it to decide
+ * whether a project has anything to attribute a difference to (#2078).
+ */
+inline magda::DeviceInfo gainDevice(magda::DeviceId id, float value = kGainDefault) {
+    magda::DeviceInfo device;
+    device.id = id;
+    device.name = "Null Diff Gain";
+    device.pluginId = kGainPluginId;
+    device.deviceType = magda::DeviceType::Effect;
+    device.isInstrument = false;
+    device.canReceiveMidi = false;
+    device.format = magda::PluginFormat::Internal;
+    device.parameters.push_back(gainParameter(value));
+    return device;
+}
+
+/**
+ * @brief The same device at one channel in and one channel out.
+ *
+ * The widths are on the model because that is where the plan reads them
+ * (PlanCompiler clamps `audioInputChannels` and `audioOutputChannels` to the
+ * bus).
+ */
+inline magda::DeviceInfo monoGainDevice(magda::DeviceId id, float value = kGainDefault) {
+    auto device = gainDevice(id, value);
+    device.name = "Null Diff Mono Gain";
+    device.pluginId = kMonoGainPluginId;
+    device.audioInputChannels = 1;
+    device.audioOutputChannels = 1;
+    return device;
+}
+
+/**
+ * @brief The instrument, at the ordinary stereo width.
+ *
+ * What an instrument inside a chain is for: it generates rather than
+ * processes, so a chain carrying both an audio source and one of these is
+ * where the instrument's output has to be *added* to the bus rather than
+ * replacing it.
+ */
+inline magda::DeviceInfo synthDevice(magda::DeviceId id) {
+    magda::DeviceInfo device;
+    device.id = id;
+    device.name = "Null Diff Synth";
+    device.pluginId = kSynthPluginId;
+    device.deviceType = magda::DeviceType::Instrument;
+    device.isInstrument = true;
+    device.canReceiveMidi = true;
+    device.format = magda::PluginFormat::Internal;
+    device.audioInputChannels = 0;
+    device.audioOutputChannels = 2;
+    return device;
+}
+
+/**
+ * @brief The four-channel instrument, with two pairs declared.
+ *
+ * Two pairs is what gives the plan a port to emit and the wrapper a pin to
+ * wire. Which of them is open is not said here: that is the child track's
+ * `multiOutLink`, and the case builds one for the second pair, which is the
+ * state the app reaches after a user opens it (#2220).
+ */
+inline magda::DeviceInfo multiOutSynthDevice(magda::DeviceId id) {
+    auto device = synthDevice(id);
+    device.name = "Null Diff Multi Out";
+    device.pluginId = kMultiOutPluginId;
+
+    device.multiOut.isMultiOut = true;
+    device.multiOut.totalOutputChannels = 4;
+
+    magda::MultiOutOutputPair main;
+    main.outputIndex = 0;
+    main.name = "Out 1-2";
+    main.firstPin = 1;
+    main.numChannels = 2;
+
+    magda::MultiOutOutputPair second;
+    second.outputIndex = 1;
+    second.name = "Out 3-4";
+    second.firstPin = 3;
+    second.numChannels = 2;
+
+    device.multiOut.outputPairs.push_back(main);
+    device.multiOut.outputPairs.push_back(second);
+
+    return device;
+}
+
+/// Whether @p device is one of the two instruments. Both run the same law; what
+/// differs is how many channels they write it to.
+inline bool isImpulseSynthDevice(const magda::DeviceInfo& device) {
+    return device.pluginId == kSynthPluginId || device.pluginId == kMultiOutPluginId;
+}
+
+/// Whether @p device is the four-channel one, the only one with extra pins.
+inline bool isMultiOutSynthDevice(const magda::DeviceInfo& device) {
+    return device.pluginId == kMultiOutPluginId;
+}
+
+/// Whether @p device is one of these. Either width: they run the same gain, and
+/// what differs is the bus around it.
+inline bool isGainDevice(const magda::DeviceInfo& device) {
+    return device.pluginId == kGainPluginId || device.pluginId == kMonoGainPluginId;
+}
+
+/// Whether it is the narrow one.
+inline bool isMonoGainDevice(const magda::DeviceInfo& device) {
+    return device.pluginId == kMonoGainPluginId;
+}
+
+}  // namespace magda::nulldiff

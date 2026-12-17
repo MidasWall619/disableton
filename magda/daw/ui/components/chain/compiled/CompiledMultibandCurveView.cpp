@@ -1,0 +1,905 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "compiled/CompiledMultibandCurveView.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "../../../utils/CurveLabelLayout.hpp"
+#include "audio/plugins/compiled/MagdaMultibandCompiledPlugin.hpp"
+#include "compiled/CompiledMultibandBandLayout.hpp"
+#include "core/GestureRouter.hpp"
+#include "layout/DeviceShellPainter.hpp"
+#include "ui/themes/ActiveTheme.hpp"
+#include "ui/themes/FontManager.hpp"
+
+namespace magda::daw::ui {
+
+namespace {
+
+constexpr int kPollMs = 33;
+constexpr float kMinFreq = 20.0f;
+constexpr float kMaxFreq = 20000.0f;
+constexpr float kHandlePickPx = 8.0f;
+constexpr float kThresholdPickPx = 6.0f;
+constexpr float kLowXoMin = 40.0f;
+constexpr float kLowXoMax = 500.0f;
+constexpr float kHighXoMin = 500.0f;
+constexpr float kHighXoMax = 8000.0f;
+constexpr float kMinXoGapHz = 10.0f;
+constexpr float kDbMin = -80.0f;
+constexpr float kDbMax = 12.0f;
+constexpr float kAttackMinMs = 0.1f;
+constexpr float kAttackMaxMs = 100.0f;
+constexpr float kReleaseMinMs = 5.0f;
+constexpr float kReleaseMaxMs = 1000.0f;
+constexpr float kRatioMin = 0.05f;
+constexpr float kRatioMax = 100.0f;
+constexpr float kRangeMin = 0.0f;
+constexpr float kRangeMax = 48.0f;
+
+float valueForSlot(const magda::DeviceInfo& device, int slotIndex, float fallback) {
+    for (const auto& param : device.parameters)
+        if (param.paramIndex == slotIndex)
+            return param.currentValue;
+    return fallback;
+}
+
+float logLerp(float t, float lo, float hi) {
+    return lo * std::exp(juce::jlimit(0.0f, 1.0f, t) * std::log(hi / lo));
+}
+
+float invLogLerp(float v, float lo, float hi) {
+    return std::log(juce::jlimit(lo, hi, v) / lo) / std::log(hi / lo);
+}
+
+float adjustRatio(float ratio, float octaves) {
+    return juce::jlimit(kRatioMin, kRatioMax, ratio * std::pow(2.0f, octaves));
+}
+
+float adjustTimeMs(float value, float octaves, float minValue, float maxValue) {
+    return juce::jlimit(minValue, maxValue, value * std::pow(2.0f, octaves));
+}
+
+}  // namespace
+
+CompiledMultibandCurveView::CompiledMultibandCurveView(juce::String /*pluginId*/) {
+    setInterceptsMouseClicks(true, false);
+    setMouseCursor(juce::MouseCursor::NormalCursor);
+    startTimer(kPollMs);
+}
+
+void CompiledMultibandCurveView::setCompiledPlugin(
+    std::shared_ptr<magda::daw::audio::compiled::MagdaMultibandCompiledPlugin> plugin) {
+    compiledPlugin_ = std::move(plugin);
+}
+
+void CompiledMultibandCurveView::updateFromDevice(const magda::DeviceInfo& device) {
+    const bool panelsMoved = device.paramsShown != deviceSnapshot_.paramsShown ||
+                             device.outputShown != deviceSnapshot_.outputShown;
+    deviceSnapshot_ = device;
+    if (panelsMoved)
+        resized();
+    resampleFromPlugin();
+    repaint();
+}
+
+void CompiledMultibandCurveView::timerCallback() {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+
+    auto readSlot = [this](int slot, float fallback) {
+        if (compiledPlugin_ == nullptr)
+            return valueForSlot(deviceSnapshot_, slot, fallback);
+        if (auto p = compiledPlugin_->getSlotParameter(slot))
+            return compiledPlugin_->normalizedToDisplay(slot, p.currentValue());
+        return fallback;
+    };
+
+    const float low = readSlot(Mb::kLowXoSlot, lowXoHz_);
+    const float high = readSlot(Mb::kHighXoSlot, highXoHz_);
+    std::array<float, 3> attack{
+        readSlot(Mb::kLowAttackSlot, attackMs_[0]),
+        readSlot(Mb::kMidAttackSlot, attackMs_[1]),
+        readSlot(Mb::kHighAttackSlot, attackMs_[2]),
+    };
+    std::array<float, 3> release{
+        readSlot(Mb::kLowReleaseSlot, releaseMs_[0]),
+        readSlot(Mb::kMidReleaseSlot, releaseMs_[1]),
+        readSlot(Mb::kHighReleaseSlot, releaseMs_[2]),
+    };
+    std::array<float, 3> lowerThreshold{
+        readSlot(Mb::kLowLowerThresholdSlot, lowerThresholdDb_[0]),
+        readSlot(Mb::kMidLowerThresholdSlot, lowerThresholdDb_[1]),
+        readSlot(Mb::kHighLowerThresholdSlot, lowerThresholdDb_[2]),
+    };
+    std::array<float, 3> upperThreshold{
+        readSlot(Mb::kLowUpperThresholdSlot, upperThresholdDb_[0]),
+        readSlot(Mb::kMidUpperThresholdSlot, upperThresholdDb_[1]),
+        readSlot(Mb::kHighUpperThresholdSlot, upperThresholdDb_[2]),
+    };
+    std::array<float, 3> belowRatio{
+        readSlot(Mb::kLowBelowRatioSlot, belowRatio_[0]),
+        readSlot(Mb::kMidBelowRatioSlot, belowRatio_[1]),
+        readSlot(Mb::kHighBelowRatioSlot, belowRatio_[2]),
+    };
+    std::array<float, 3> aboveRatio{
+        readSlot(Mb::kLowAboveRatioSlot, aboveRatio_[0]),
+        readSlot(Mb::kMidAboveRatioSlot, aboveRatio_[1]),
+        readSlot(Mb::kHighAboveRatioSlot, aboveRatio_[2]),
+    };
+    std::array<float, 3> range{
+        readSlot(Mb::kLowRangeSlot, rangeDb_[0]),
+        readSlot(Mb::kMidRangeSlot, rangeDb_[1]),
+        readSlot(Mb::kHighRangeSlot, rangeDb_[2]),
+    };
+    std::array<float, 3> limit{
+        readSlot(Mb::kLowLimitSlot, limitDb_[0]),
+        readSlot(Mb::kMidLimitSlot, limitDb_[1]),
+        readSlot(Mb::kHighLimitSlot, limitDb_[2]),
+    };
+
+    bool changed = std::fabs(low - lowXoHz_) > 0.5f || std::fabs(high - highXoHz_) > 0.5f;
+    for (int b = 0; b < 3 && !changed; ++b) {
+        changed =
+            std::fabs(lowerThreshold[static_cast<size_t>(b)] -
+                      lowerThresholdDb_[static_cast<size_t>(b)]) > 0.05f ||
+            std::fabs(upperThreshold[static_cast<size_t>(b)] -
+                      upperThresholdDb_[static_cast<size_t>(b)]) > 0.05f ||
+            std::fabs(belowRatio[static_cast<size_t>(b)] - belowRatio_[static_cast<size_t>(b)]) >
+                0.01f ||
+            std::fabs(aboveRatio[static_cast<size_t>(b)] - aboveRatio_[static_cast<size_t>(b)]) >
+                0.01f ||
+            std::fabs(range[static_cast<size_t>(b)] - rangeDb_[static_cast<size_t>(b)]) > 0.05f ||
+            std::fabs(limit[static_cast<size_t>(b)] - limitDb_[static_cast<size_t>(b)]) > 0.05f ||
+            std::fabs(attack[static_cast<size_t>(b)] - attackMs_[static_cast<size_t>(b)]) > 0.05f ||
+            std::fabs(release[static_cast<size_t>(b)] - releaseMs_[static_cast<size_t>(b)]) > 0.5f;
+    }
+
+    if (changed) {
+        lowXoHz_ = low;
+        highXoHz_ = high;
+        attackMs_ = attack;
+        releaseMs_ = release;
+        lowerThresholdDb_ = lowerThreshold;
+        upperThresholdDb_ = upperThreshold;
+        belowRatio_ = belowRatio;
+        aboveRatio_ = aboveRatio;
+        rangeDb_ = range;
+        limitDb_ = limit;
+        repaint();
+    }
+}
+
+void CompiledMultibandCurveView::resampleFromPlugin() {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    lowXoHz_ = valueForSlot(deviceSnapshot_, Mb::kLowXoSlot, lowXoHz_);
+    highXoHz_ = valueForSlot(deviceSnapshot_, Mb::kHighXoSlot, highXoHz_);
+    attackMs_[0] = valueForSlot(deviceSnapshot_, Mb::kLowAttackSlot, attackMs_[0]);
+    attackMs_[1] = valueForSlot(deviceSnapshot_, Mb::kMidAttackSlot, attackMs_[1]);
+    attackMs_[2] = valueForSlot(deviceSnapshot_, Mb::kHighAttackSlot, attackMs_[2]);
+    releaseMs_[0] = valueForSlot(deviceSnapshot_, Mb::kLowReleaseSlot, releaseMs_[0]);
+    releaseMs_[1] = valueForSlot(deviceSnapshot_, Mb::kMidReleaseSlot, releaseMs_[1]);
+    releaseMs_[2] = valueForSlot(deviceSnapshot_, Mb::kHighReleaseSlot, releaseMs_[2]);
+    lowerThresholdDb_[0] =
+        valueForSlot(deviceSnapshot_, Mb::kLowLowerThresholdSlot, lowerThresholdDb_[0]);
+    lowerThresholdDb_[1] =
+        valueForSlot(deviceSnapshot_, Mb::kMidLowerThresholdSlot, lowerThresholdDb_[1]);
+    lowerThresholdDb_[2] =
+        valueForSlot(deviceSnapshot_, Mb::kHighLowerThresholdSlot, lowerThresholdDb_[2]);
+    upperThresholdDb_[0] =
+        valueForSlot(deviceSnapshot_, Mb::kLowUpperThresholdSlot, upperThresholdDb_[0]);
+    upperThresholdDb_[1] =
+        valueForSlot(deviceSnapshot_, Mb::kMidUpperThresholdSlot, upperThresholdDb_[1]);
+    upperThresholdDb_[2] =
+        valueForSlot(deviceSnapshot_, Mb::kHighUpperThresholdSlot, upperThresholdDb_[2]);
+    belowRatio_[0] = valueForSlot(deviceSnapshot_, Mb::kLowBelowRatioSlot, belowRatio_[0]);
+    belowRatio_[1] = valueForSlot(deviceSnapshot_, Mb::kMidBelowRatioSlot, belowRatio_[1]);
+    belowRatio_[2] = valueForSlot(deviceSnapshot_, Mb::kHighBelowRatioSlot, belowRatio_[2]);
+    aboveRatio_[0] = valueForSlot(deviceSnapshot_, Mb::kLowAboveRatioSlot, aboveRatio_[0]);
+    aboveRatio_[1] = valueForSlot(deviceSnapshot_, Mb::kMidAboveRatioSlot, aboveRatio_[1]);
+    aboveRatio_[2] = valueForSlot(deviceSnapshot_, Mb::kHighAboveRatioSlot, aboveRatio_[2]);
+    rangeDb_[0] = valueForSlot(deviceSnapshot_, Mb::kLowRangeSlot, rangeDb_[0]);
+    rangeDb_[1] = valueForSlot(deviceSnapshot_, Mb::kMidRangeSlot, rangeDb_[1]);
+    rangeDb_[2] = valueForSlot(deviceSnapshot_, Mb::kHighRangeSlot, rangeDb_[2]);
+    limitDb_[0] = valueForSlot(deviceSnapshot_, Mb::kLowLimitSlot, limitDb_[0]);
+    limitDb_[1] = valueForSlot(deviceSnapshot_, Mb::kMidLimitSlot, limitDb_[1]);
+    limitDb_[2] = valueForSlot(deviceSnapshot_, Mb::kHighLimitSlot, limitDb_[2]);
+}
+
+float CompiledMultibandCurveView::xToFreq(float x) const {
+    if (plotArea_.getWidth() <= 0.0f)
+        return kMinFreq;
+    return logLerp((x - plotArea_.getX()) / plotArea_.getWidth(), kMinFreq, kMaxFreq);
+}
+
+float CompiledMultibandCurveView::freqToX(float hz) const {
+    return plotArea_.getX() + invLogLerp(hz, kMinFreq, kMaxFreq) * plotArea_.getWidth();
+}
+
+float CompiledMultibandCurveView::dbToY(float db) const {
+    if (plotArea_.getHeight() <= 0.0f)
+        return 0.0f;
+    const float t = 1.0f - (juce::jlimit(kDbMin, kDbMax, db) - kDbMin) / (kDbMax - kDbMin);
+    return plotArea_.getY() + t * plotArea_.getHeight();
+}
+
+float CompiledMultibandCurveView::yToDb(float y) const {
+    if (plotArea_.getHeight() <= 0.0f)
+        return 0.0f;
+    const float t = juce::jlimit(0.0f, 1.0f, (y - plotArea_.getY()) / plotArea_.getHeight());
+    return kDbMax - t * (kDbMax - kDbMin);
+}
+
+int CompiledMultibandCurveView::bandAtX(float x) const {
+    if (plotArea_.getWidth() <= 0.0f || x < plotArea_.getX() || x > plotArea_.getRight())
+        return -1;
+    if (x < freqToX(lowXoHz_))
+        return 0;
+    if (x < freqToX(highXoHz_))
+        return 1;
+    return 2;
+}
+
+int CompiledMultibandCurveView::lowerThresholdSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0   ? Mb::kLowLowerThresholdSlot
+           : band == 1 ? Mb::kMidLowerThresholdSlot
+                       : Mb::kHighLowerThresholdSlot;
+}
+
+int CompiledMultibandCurveView::upperThresholdSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0   ? Mb::kLowUpperThresholdSlot
+           : band == 1 ? Mb::kMidUpperThresholdSlot
+                       : Mb::kHighUpperThresholdSlot;
+}
+
+int CompiledMultibandCurveView::belowRatioSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0   ? Mb::kLowBelowRatioSlot
+           : band == 1 ? Mb::kMidBelowRatioSlot
+                       : Mb::kHighBelowRatioSlot;
+}
+
+int CompiledMultibandCurveView::aboveRatioSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0   ? Mb::kLowAboveRatioSlot
+           : band == 1 ? Mb::kMidAboveRatioSlot
+                       : Mb::kHighAboveRatioSlot;
+}
+
+int CompiledMultibandCurveView::rangeSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0 ? Mb::kLowRangeSlot : band == 1 ? Mb::kMidRangeSlot : Mb::kHighRangeSlot;
+}
+
+int CompiledMultibandCurveView::limitSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0 ? Mb::kLowLimitSlot : band == 1 ? Mb::kMidLimitSlot : Mb::kHighLimitSlot;
+}
+
+int CompiledMultibandCurveView::attackSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0 ? Mb::kLowAttackSlot : band == 1 ? Mb::kMidAttackSlot : Mb::kHighAttackSlot;
+}
+
+int CompiledMultibandCurveView::releaseSlotForBand(int band) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    return band == 0 ? Mb::kLowReleaseSlot : band == 1 ? Mb::kMidReleaseSlot : Mb::kHighReleaseSlot;
+}
+
+int CompiledMultibandCurveView::bandForHandle(Handle h) {
+    switch (h) {
+        case Handle::LowLowerThreshold:
+        case Handle::LowUpperThreshold:
+        case Handle::LowBelowRatio:
+        case Handle::LowAboveRatio:
+        case Handle::LowAttack:
+        case Handle::LowRelease:
+        case Handle::LowLimit:
+            return 0;
+        case Handle::MidLowerThreshold:
+        case Handle::MidUpperThreshold:
+        case Handle::MidBelowRatio:
+        case Handle::MidAboveRatio:
+        case Handle::MidAttack:
+        case Handle::MidRelease:
+        case Handle::MidLimit:
+            return 1;
+        case Handle::HighLowerThreshold:
+        case Handle::HighUpperThreshold:
+        case Handle::HighBelowRatio:
+        case Handle::HighAboveRatio:
+        case Handle::HighAttack:
+        case Handle::HighRelease:
+        case Handle::HighLimit:
+            return 2;
+        default:
+            return -1;
+    }
+}
+
+bool CompiledMultibandCurveView::isLimitHandle(Handle h) {
+    return h == Handle::LowLimit || h == Handle::MidLimit || h == Handle::HighLimit;
+}
+
+bool CompiledMultibandCurveView::isUpperThresholdHandle(Handle h) {
+    return h == Handle::LowUpperThreshold || h == Handle::MidUpperThreshold ||
+           h == Handle::HighUpperThreshold;
+}
+
+bool CompiledMultibandCurveView::isRatioHandle(Handle h) {
+    return h == Handle::LowBelowRatio || h == Handle::LowAboveRatio || h == Handle::MidBelowRatio ||
+           h == Handle::MidAboveRatio || h == Handle::HighBelowRatio || h == Handle::HighAboveRatio;
+}
+
+bool CompiledMultibandCurveView::isAboveRatioHandle(Handle h) {
+    return h == Handle::LowAboveRatio || h == Handle::MidAboveRatio || h == Handle::HighAboveRatio;
+}
+
+bool CompiledMultibandCurveView::isTimingHandle(Handle h) {
+    return h == Handle::LowAttack || h == Handle::LowRelease || h == Handle::MidAttack ||
+           h == Handle::MidRelease || h == Handle::HighAttack || h == Handle::HighRelease;
+}
+
+bool CompiledMultibandCurveView::isReleaseTimingHandle(Handle h) {
+    return h == Handle::LowRelease || h == Handle::MidRelease || h == Handle::HighRelease;
+}
+
+int CompiledMultibandCurveView::slotForHandle(Handle h) {
+    const int band = bandForHandle(h);
+    if (band < 0)
+        return -1;
+    if (isLimitHandle(h))
+        return limitSlotForBand(band);
+    if (isRatioHandle(h))
+        return isAboveRatioHandle(h) ? aboveRatioSlotForBand(band) : belowRatioSlotForBand(band);
+    if (isTimingHandle(h))
+        return isReleaseTimingHandle(h) ? releaseSlotForBand(band) : attackSlotForBand(band);
+    return isUpperThresholdHandle(h) ? upperThresholdSlotForBand(band)
+                                     : lowerThresholdSlotForBand(band);
+}
+
+CompiledMultibandCurveView::Handle CompiledMultibandCurveView::pickHandle(float x, float y) const {
+    if (plotArea_.getWidth() <= 0.0f || plotArea_.getHeight() <= 0.0f)
+        return Handle::None;
+
+    const float lowX = freqToX(lowXoHz_);
+    const float highX = freqToX(highXoHz_);
+    const std::array<float, 4> bandEdges{{plotArea_.getX(), lowX, highX, plotArea_.getRight()}};
+    const std::array<Handle, 3> lowerThresholdHandles{
+        {Handle::LowLowerThreshold, Handle::MidLowerThreshold, Handle::HighLowerThreshold}};
+    const std::array<Handle, 3> upperThresholdHandles{
+        {Handle::LowUpperThreshold, Handle::MidUpperThreshold, Handle::HighUpperThreshold}};
+    const std::array<Handle, 3> limitHandles{
+        {Handle::LowLimit, Handle::MidLimit, Handle::HighLimit}};
+    const std::array<Handle, 3> belowRatioHandles{
+        {Handle::LowBelowRatio, Handle::MidBelowRatio, Handle::HighBelowRatio}};
+    const std::array<Handle, 3> aboveRatioHandles{
+        {Handle::LowAboveRatio, Handle::MidAboveRatio, Handle::HighAboveRatio}};
+    const std::array<Handle, 3> attackHandles{
+        {Handle::LowAttack, Handle::MidAttack, Handle::HighAttack}};
+    const std::array<Handle, 3> releaseHandles{
+        {Handle::LowRelease, Handle::MidRelease, Handle::HighRelease}};
+
+    Handle nearest = Handle::None;
+    float nearestDist = kThresholdPickPx + 1.0f;
+    for (int band = 0; band < 3; ++band) {
+        const float x0 = bandEdges[static_cast<size_t>(band)] - 2.0f;
+        const float x1 = bandEdges[static_cast<size_t>(band) + 1] + 2.0f;
+        if (x < x0 || x > x1)
+            continue;
+        auto check = [&](float lineY, Handle h) {
+            const float d = std::fabs(y - lineY);
+            if (d <= kThresholdPickPx && d < nearestDist) {
+                nearest = h;
+                nearestDist = d;
+            }
+        };
+        check(dbToY(lowerThresholdDb_[static_cast<size_t>(band)]), lowerThresholdHandles[band]);
+        check(dbToY(upperThresholdDb_[static_cast<size_t>(band)]), upperThresholdHandles[band]);
+        check(dbToY(limitDb_[static_cast<size_t>(band)]), limitHandles[band]);
+    }
+    if (nearest != Handle::None)
+        return nearest;
+
+    for (int band = 0; band < 3; ++band) {
+        const auto idx = static_cast<size_t>(band);
+        if (x < bandEdges[idx] || x > bandEdges[idx + 1])
+            continue;
+
+        if (attackAreas_[idx].contains(x, y))
+            return attackHandles[idx];
+        if (releaseAreas_[idx].contains(x, y))
+            return releaseHandles[idx];
+        if (aboveRatioAreas_[idx].contains(x, y))
+            return aboveRatioHandles[idx];
+        if (belowRatioAreas_[idx].contains(x, y))
+            return belowRatioHandles[idx];
+    }
+
+    const float dLow = std::fabs(x - lowX);
+    const float dHigh = std::fabs(x - highX);
+    if (dLow > kHandlePickPx && dHigh > kHandlePickPx)
+        return Handle::None;
+    return dLow <= dHigh ? Handle::LowXo : Handle::HighXo;
+}
+
+void CompiledMultibandCurveView::mouseMove(const juce::MouseEvent& e) {
+    if (draggedHandle_ != Handle::None)
+        return;
+
+    const auto picked = pickHandle(static_cast<float>(e.x), static_cast<float>(e.y));
+    if (picked != hoveredHandle_) {
+        hoveredHandle_ = picked;
+        const bool vertical = bandForHandle(picked) >= 0 || isTimingHandle(picked);
+        setMouseCursor(picked == Handle::None ? juce::MouseCursor::NormalCursor
+                       : vertical             ? juce::MouseCursor::UpDownResizeCursor
+                                              : juce::MouseCursor::LeftRightResizeCursor);
+        repaint();
+    }
+}
+
+void CompiledMultibandCurveView::mouseExit(const juce::MouseEvent&) {
+    hoveredHandle_ = Handle::None;
+    ratioScrollBand_ = -1;
+    rangeScrollActive_ = false;
+    setMouseCursor(juce::MouseCursor::NormalCursor);
+    repaint();
+}
+
+void CompiledMultibandCurveView::mouseDown(const juce::MouseEvent& e) {
+    if (const int tab = tabAt(e.position); tab >= 0) {
+        selectBand(tab);
+        return;
+    }
+    draggedHandle_ = pickHandle(static_cast<float>(e.x), static_cast<float>(e.y));
+    // A press in a band's region, off its lines, selects that band.
+    if (draggedHandle_ == Handle::None && plotArea_.contains(e.position)) {
+        selectBand(bandAtX(e.position.x));
+        return;
+    }
+    hoveredHandle_ = draggedHandle_;
+    if (isTimingHandle(draggedHandle_)) {
+        const int timingBand = bandForHandle(draggedHandle_);
+        if (timingBand >= 0) {
+            const auto idx = static_cast<size_t>(timingBand);
+            dragStartValue_ =
+                isReleaseTimingHandle(draggedHandle_) ? releaseMs_[idx] : attackMs_[idx];
+        }
+        return;
+    }
+    const int band = bandForHandle(draggedHandle_);
+    if (band >= 0 && isRatioHandle(draggedHandle_)) {
+        dragStartValue_ = isAboveRatioHandle(draggedHandle_)
+                              ? aboveRatio_[static_cast<size_t>(band)]
+                              : belowRatio_[static_cast<size_t>(band)];
+    }
+}
+
+void CompiledMultibandCurveView::mouseDrag(const juce::MouseEvent& e) {
+    using Mb = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    if (draggedHandle_ == Handle::None)
+        return;
+
+    if (isTimingHandle(draggedHandle_)) {
+        const int timingBand = bandForHandle(draggedHandle_);
+        if (timingBand < 0)
+            return;
+        const auto idx = static_cast<size_t>(timingBand);
+        const bool release = isReleaseTimingHandle(draggedHandle_);
+        const float dragOctaves = -static_cast<float>(e.getDistanceFromDragStartY()) / 90.0f;
+        const float next =
+            adjustTimeMs(dragStartValue_, dragOctaves, release ? kReleaseMinMs : kAttackMinMs,
+                         release ? kReleaseMaxMs : kAttackMaxMs);
+        auto& target = release ? releaseMs_[idx] : attackMs_[idx];
+        const float epsilon = release ? 0.5f : 0.05f;
+        if (std::fabs(next - target) > epsilon) {
+            target = next;
+            if (onParameterChanged)
+                onParameterChanged(
+                    release ? releaseSlotForBand(timingBand) : attackSlotForBand(timingBand), next);
+            repaint();
+        }
+        return;
+    }
+
+    if (draggedHandle_ == Handle::LowXo) {
+        const float ceiling = std::min(kLowXoMax, highXoHz_ - kMinXoGapHz);
+        const float hz = juce::jlimit(kLowXoMin, ceiling, xToFreq(static_cast<float>(e.x)));
+        if (std::fabs(hz - lowXoHz_) > 0.5f) {
+            lowXoHz_ = hz;
+            if (onParameterChanged)
+                onParameterChanged(Mb::kLowXoSlot, hz);
+            repaint();
+        }
+        return;
+    }
+    if (draggedHandle_ == Handle::HighXo) {
+        const float floor = std::max(kHighXoMin, lowXoHz_ + kMinXoGapHz);
+        const float hz = juce::jlimit(floor, kHighXoMax, xToFreq(static_cast<float>(e.x)));
+        if (std::fabs(hz - highXoHz_) > 0.5f) {
+            highXoHz_ = hz;
+            if (onParameterChanged)
+                onParameterChanged(Mb::kHighXoSlot, hz);
+            repaint();
+        }
+        return;
+    }
+
+    const int band = bandForHandle(draggedHandle_);
+    const int slot = slotForHandle(draggedHandle_);
+    if (band < 0 || slot < 0)
+        return;
+    const auto idx = static_cast<size_t>(band);
+    if (isRatioHandle(draggedHandle_)) {
+        auto& ratio = isAboveRatioHandle(draggedHandle_) ? aboveRatio_[idx] : belowRatio_[idx];
+        const float dragOctaves = -static_cast<float>(e.getDistanceFromDragStartY()) / 80.0f;
+        const float next = adjustRatio(dragStartValue_, dragOctaves);
+        if (std::fabs(next - ratio) > 0.01f) {
+            ratio = next;
+            ratioScrollBand_ = band;
+            ratioScrollAbove_ = isAboveRatioHandle(draggedHandle_);
+            rangeScrollActive_ = false;
+            if (onParameterChanged)
+                onParameterChanged(slot, next);
+            repaint();
+        }
+        return;
+    }
+
+    float db = juce::jlimit(kDbMin, kDbMax, yToDb(static_cast<float>(e.y)));
+    auto& target = isLimitHandle(draggedHandle_)            ? limitDb_[idx]
+                   : isUpperThresholdHandle(draggedHandle_) ? upperThresholdDb_[idx]
+                                                            : lowerThresholdDb_[idx];
+    if (std::fabs(db - target) > 0.05f) {
+        target = db;
+        if (onParameterChanged)
+            onParameterChanged(slot, db);
+        repaint();
+    }
+}
+
+void CompiledMultibandCurveView::mouseUp(const juce::MouseEvent& e) {
+    draggedHandle_ = Handle::None;
+    hoveredHandle_ = pickHandle(static_cast<float>(e.x), static_cast<float>(e.y));
+    repaint();
+}
+
+void CompiledMultibandCurveView::mouseWheelMove(const juce::MouseEvent& e,
+                                                const juce::MouseWheelDetails& wheel) {
+    const auto gesture = magda::GestureRouter::getInstance().resolve(
+        magda::GestureContext::CurveEditor, wheel, e.mods, e.getPosition());
+    if (!magda::isValueAdjustmentAction(gesture.type)) {
+        juce::Component::mouseWheelMove(e, wheel);
+        return;
+    }
+    if (gesture.magnitude == 0.0f)
+        return;
+
+    const float direction = gesture.magnitude > 0.0f ? 1.0f : -1.0f;
+    auto adjustTiming = [&](int band, bool release) {
+        const auto idx = static_cast<size_t>(band);
+        auto& target = release ? releaseMs_[idx] : attackMs_[idx];
+        const bool fine = gesture.type == magda::GestureActionType::AdjustValueFine ||
+                          gesture.type == magda::GestureActionType::AdjustSecondaryValueFine;
+        const float step = fine ? 0.125f : 0.25f;
+        const float next =
+            adjustTimeMs(target, direction * step, release ? kReleaseMinMs : kAttackMinMs,
+                         release ? kReleaseMaxMs : kAttackMaxMs);
+        const float epsilon = release ? 0.5f : 0.05f;
+        if (std::fabs(next - target) > epsilon) {
+            target = next;
+            if (onParameterChanged)
+                onParameterChanged(release ? releaseSlotForBand(band) : attackSlotForBand(band),
+                                   next);
+            repaint();
+        }
+    };
+    for (int band = 0; band < 3; ++band) {
+        const auto idx = static_cast<size_t>(band);
+        if (attackAreas_[idx].contains(e.position)) {
+            adjustTiming(band, false);
+            return;
+        }
+        if (releaseAreas_[idx].contains(e.position)) {
+            adjustTiming(band, true);
+            return;
+        }
+    }
+
+    const int band = bandAtX(static_cast<float>(e.x));
+    if (band < 0)
+        return;
+
+    const bool adjustRange = gesture.type == magda::GestureActionType::AdjustSecondaryValue ||
+                             gesture.type == magda::GestureActionType::AdjustSecondaryValueFine;
+    const auto idx = static_cast<size_t>(band);
+
+    if (adjustRange) {
+        const float next = juce::jlimit(kRangeMin, kRangeMax, rangeDb_[idx] + direction);
+        if (std::fabs(next - rangeDb_[idx]) > 0.01f) {
+            rangeDb_[idx] = next;
+            ratioScrollBand_ = band;
+            rangeScrollActive_ = true;
+            if (onParameterChanged)
+                onParameterChanged(rangeSlotForBand(band), next);
+            repaint();
+        }
+        return;
+    }
+
+    const bool fine = gesture.type == magda::GestureActionType::AdjustValueFine ||
+                      gesture.type == magda::GestureActionType::AdjustSecondaryValueFine;
+    const float step = fine ? 0.125f : 0.25f;
+    const auto y = static_cast<float>(e.y);
+    const float upperY = dbToY(upperThresholdDb_[idx]);
+    const float lowerY = dbToY(lowerThresholdDb_[idx]);
+    const bool aboveZone = y < (upperY + lowerY) * 0.5f;
+    auto& ratio = aboveZone ? aboveRatio_[idx] : belowRatio_[idx];
+    const float next = adjustRatio(ratio, direction * step);
+    if (std::fabs(next - ratio) > 0.01f) {
+        ratio = next;
+        ratioScrollBand_ = band;
+        ratioScrollAbove_ = aboveZone;
+        rangeScrollActive_ = false;
+        if (onParameterChanged)
+            onParameterChanged(
+                aboveZone ? aboveRatioSlotForBand(band) : belowRatioSlotForBand(band), next);
+        repaint();
+    }
+}
+
+void CompiledMultibandCurveView::paintGraph(juce::Graphics& g) {
+    // Drawn as the multiband rack's crossover display is: graph colours, chain colours, mono text.
+    const auto plot = geometry_.plot.toFloat();
+    plotArea_ = plot;
+    g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_GRAPH_BG));
+    g.fillRoundedRectangle(plot, 4.0f);
+    if (plot.getWidth() < 8.0f || plot.getHeight() < 8.0f)
+        return;
+
+    juce::Graphics::ScopedSaveState clipGuard(g);
+    g.reduceClipRegion(plot.toNearestInt());
+
+    auto& fonts = FontManager::getInstance();
+    g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_GRAPH_GRID));
+    for (float decade : {100.0f, 1000.0f, 10000.0f})
+        g.drawVerticalLine(static_cast<int>(std::round(freqToX(decade))), plot.getY(),
+                           plot.getBottom());
+    for (float db : {-60.0f, -36.0f, -12.0f, 0.0f})
+        g.drawHorizontalLine(static_cast<int>(std::round(dbToY(db))), plot.getX(), plot.getRight());
+
+    g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_DIM2));
+    g.setFont(fonts.getMonoFont(9.0f));
+    for (float hz : {50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f}) {
+        const auto label = hz >= 1000.0f ? juce::String(juce::roundToInt(hz / 1000.0f)) + "k"
+                                         : juce::String(juce::roundToInt(hz));
+        g.drawText(
+            label,
+            juce::Rectangle<float>(freqToX(hz) - 15.0f, plot.getBottom() - 14.0f, 30.0f, 12.0f),
+            juce::Justification::centred, false);
+    }
+
+    const float lowX = freqToX(lowXoHz_);
+    const float highX = freqToX(highXoHz_);
+    const std::array<float, 4> bandEdges{{plot.getX(), lowX, highX, plot.getRight()}};
+    const std::array<juce::Colour, 3> bandColours{{
+        device_shell::chainColour(0),
+        device_shell::chainColour(1),
+        device_shell::chainColour(2),
+    }};
+    const std::array<Handle, 3> lowerThresholdHandles{
+        {Handle::LowLowerThreshold, Handle::MidLowerThreshold, Handle::HighLowerThreshold}};
+    const std::array<Handle, 3> upperThresholdHandles{
+        {Handle::LowUpperThreshold, Handle::MidUpperThreshold, Handle::HighUpperThreshold}};
+    const std::array<Handle, 3> limitHandles{
+        {Handle::LowLimit, Handle::MidLimit, Handle::HighLimit}};
+
+    for (int band = 0; band < 3; ++band) {
+        const auto idx = static_cast<size_t>(band);
+        const float x0 = bandEdges[idx];
+        const float x1 = bandEdges[idx + 1];
+        if (x1 <= x0 + 2.0f)
+            continue;
+
+        const auto colour = bandColours[idx];
+        const float yLower = dbToY(lowerThresholdDb_[idx]);
+        const float yUpper = dbToY(upperThresholdDb_[idx]);
+        const float yLimit = dbToY(limitDb_[idx]);
+        const bool lowerHot = hoveredHandle_ == lowerThresholdHandles[idx] ||
+                              draggedHandle_ == lowerThresholdHandles[idx];
+        const bool upperHot = hoveredHandle_ == upperThresholdHandles[idx] ||
+                              draggedHandle_ == upperThresholdHandles[idx];
+        const bool limitHot =
+            hoveredHandle_ == limitHandles[idx] || draggedHandle_ == limitHandles[idx];
+
+        // The selected band lit, the others faint; the active zones above and below the
+        // thresholds a shade deeper.
+        const bool selected = band == selectedBand_;
+        g.setColour(colour.withAlpha(selected ? 0.10f : 0.04f));
+        g.fillRect(
+            juce::Rectangle<float>(x0 + 1.0f, plot.getY(), x1 - x0 - 2.0f, plot.getHeight()));
+        g.setColour(colour.withAlpha(selected ? 0.10f : 0.05f));
+        g.fillRect(juce::Rectangle<float>(x0 + 1.0f, plot.getY(), x1 - x0 - 2.0f,
+                                          std::max(0.0f, yUpper - plot.getY())));
+        g.fillRect(juce::Rectangle<float>(x0 + 1.0f, yLower, x1 - x0 - 2.0f,
+                                          std::max(0.0f, plot.getBottom() - yLower)));
+
+        g.setColour(colour.withAlpha(0.85f));
+        g.drawLine(x0 + 2.0f, yUpper, x1 - 2.0f, yUpper, upperHot ? 2.4f : 1.6f);
+        g.drawLine(x0 + 2.0f, yLower, x1 - 2.0f, yLower, lowerHot ? 2.4f : 1.6f);
+
+        g.setColour(ActiveTheme::getColour(ActiveTheme::MULTIBAND_LIMIT)
+                        .withAlpha(limitHot ? 0.95f : 0.55f));
+        g.drawLine(x0 + 2.0f, yLimit, x1 - 2.0f, yLimit, limitHot ? 2.0f : 1.1f);
+
+        g.setFont(fonts.getMonoFont(10.0f));
+        if (lowerHot || upperHot || limitHot) {
+            const float valueDb = upperHot   ? upperThresholdDb_[idx]
+                                  : lowerHot ? lowerThresholdDb_[idx]
+                                             : limitDb_[idx];
+            const auto label = juce::String(upperHot   ? "UP "
+                                            : lowerHot ? "LOW "
+                                                       : "LIM ") +
+                               juce::String(valueDb, 1) + " dB";
+            float yLabel = valueDb > -34.0f ? dbToY(valueDb) + 3.0f : dbToY(valueDb) - 15.0f;
+            auto labelArea = juce::Rectangle<float>(x0 + 4.0f, yLabel, x1 - x0 - 8.0f, 13.0f);
+            labelArea.setY(
+                juce::jlimit(plot.getY(), plot.getBottom() - labelArea.getHeight(), yLabel));
+            g.setColour(((upperHot || lowerHot)
+                             ? colour
+                             : ActiveTheme::getColour(ActiveTheme::MULTIBAND_LIMIT))
+                            .withAlpha(0.95f));
+            g.drawText(label, labelArea.toNearestInt(), juce::Justification::centred);
+        }
+    }
+
+    const auto amber = ActiveTheme::getColour(ActiveTheme::DEVICE_AMBER);
+    auto drawXo = [&](float x, Handle h, float hz) {
+        const bool active = hoveredHandle_ == h || draggedHandle_ == h;
+        g.setColour(amber.withAlpha(active ? 1.0f : 0.75f));
+        g.fillRect(juce::Rectangle<float>(x - (active ? 1.0f : 0.5f), plot.getY(),
+                                          active ? 2.0f : 1.0f, plot.getHeight()));
+        const auto text = hz >= 1000.0f ? juce::String(hz / 1000.0f, 2) + " kHz"
+                                        : juce::String(juce::roundToInt(hz)) + " Hz";
+        g.setFont(fonts.getMonoFont(10.5f));
+        const float width =
+            juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), text) + 10.0f;
+        const auto label =
+            juce::Rectangle<float>(x - width / 2.0f, plot.getY() + 4.0f, width, 18.0f)
+                .constrainedWithin(plot);
+        g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_FIELD));
+        g.fillRoundedRectangle(label, 3.0f);
+        g.setColour(amber);
+        g.drawText(text, label, juce::Justification::centred, false);
+    };
+    drawXo(lowX, Handle::LowXo, lowXoHz_);
+    drawXo(highX, Handle::HighXo, highXoHz_);
+}
+
+void CompiledMultibandCurveView::resized() {
+    geometry_ = MultibandEditorGeometry::of(getLocalBounds(), deviceSnapshot_.paramsShown,
+                                            deviceSnapshot_.outputShown);
+    plotArea_ = geometry_.plot.toFloat();
+}
+
+void CompiledMultibandCurveView::paint(juce::Graphics& g) {
+    paintGraph(g);
+    paintTabs(g);
+    paintEditor(g);
+}
+
+void CompiledMultibandCurveView::selectBand(int band) {
+    if (band < 0 || band > 2)
+        return;
+    selectedBand_ = band;
+    if (onPageRequested_)
+        onPageRequested_(band);
+    repaint();
+}
+
+juce::Rectangle<float> CompiledMultibandCurveView::tabBounds(int band) const {
+    constexpr float kGap = 6.0f;
+    const auto row = geometry_.tabs.toFloat();
+    const float width = (row.getWidth() - 2.0f * kGap) / 3.0f;
+    return {row.getX() + static_cast<float>(band) * (width + kGap), row.getY(), width,
+            row.getHeight()};
+}
+
+int CompiledMultibandCurveView::tabAt(juce::Point<float> p) const {
+    for (int band = 0; band < 3; ++band)
+        if (tabBounds(band).contains(p))
+            return band;
+    return -1;
+}
+
+void CompiledMultibandCurveView::paintTabs(juce::Graphics& g) {
+    static constexpr const char* kNames[] = {"LOW", "MID", "HIGH"};
+    const auto hz = [](float value) {
+        return value >= 1000.0f ? juce::String(value / 1000.0f, value >= 10000.0f ? 0 : 1) + "k"
+                                : juce::String(juce::roundToInt(value));
+    };
+    const std::array<juce::String, 3> ranges{{"< " + hz(lowXoHz_) + " Hz",
+                                              hz(lowXoHz_) + "-" + hz(highXoHz_) + " Hz",
+                                              "> " + hz(highXoHz_) + " Hz"}};
+    auto& fonts = FontManager::getInstance();
+    for (int band = 0; band < 3; ++band) {
+        const auto tab = tabBounds(band);
+        const auto colour = device_shell::chainColour(band);
+        g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_FIELD));
+        g.fillRoundedRectangle(tab, 4.0f);
+        if (band == selectedBand_) {
+            g.setColour(colour);
+            g.drawRoundedRectangle(tab.reduced(0.75f), 4.0f, 1.5f);
+        }
+        auto inner = tab.reduced(12.0f, 0.0f);
+        g.setColour(colour);
+        g.fillEllipse(juce::Rectangle<float>(8.0f, 8.0f)
+                          .withCentre({inner.getX() + 4.0f, inner.getCentreY()}));
+        inner.removeFromLeft(16.0f);
+        g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_TEXT));
+        g.setFont(fonts.getMonoFont(11.0f).boldened().withExtraKerningFactor(0.08f));
+        g.drawText(kNames[band], inner, juce::Justification::centredLeft, false);
+        g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_DIM));
+        g.setFont(fonts.getMonoFont(10.0f));
+        g.drawText(ranges[static_cast<size_t>(band)], inner, juce::Justification::centredRight,
+                   false);
+    }
+}
+
+void CompiledMultibandCurveView::paintEditor(juce::Graphics& g) {
+    static constexpr const char* kNames[] = {"LOW BAND", "MID BAND", "HIGH BAND"};
+    if (!geometry_.globals.isEmpty()) {
+        // The divider before the whole-device column.
+        const auto globals = geometry_.globals.toFloat();
+        g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_LINE));
+        g.fillRect(juce::Rectangle<float>(globals.getX() - 13.0f, globals.getY() + 8.0f, 1.0f,
+                                          globals.getHeight() - 16.0f));
+    }
+    if (geometry_.editor.isEmpty())
+        return;
+    g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_WELL));
+    g.fillRoundedRectangle(geometry_.editor.toFloat(), 4.0f);
+
+    auto title = geometry_.editorTitle.toFloat();
+    g.setColour(device_shell::chainColour(selectedBand_));
+    g.fillEllipse(
+        juce::Rectangle<float>(8.0f, 8.0f).withCentre({title.getX() + 4.0f, title.getCentreY()}));
+    title.removeFromLeft(16.0f);
+    g.setColour(ActiveTheme::getColour(ActiveTheme::DEVICE_TEXT));
+    g.setFont(
+        FontManager::getInstance().getMonoFont(11.0f).boldened().withExtraKerningFactor(0.08f));
+    g.drawText(kNames[selectedBand_], title, juce::Justification::centredLeft, false);
+}
+
+const CompiledPresentationSpec& getMagdaMultibandPresentation() {
+    using MB = magda::daw::audio::compiled::MagdaMultibandCompiledPlugin;
+    static const CompiledPresentationSpec kSpec{
+        .pluginId = MB::xmlTypeName,
+        .layoutCellCount = 12,
+        .layoutCellsPerRow = 3,
+        .createPanel = [](juce::String pluginId) -> std::unique_ptr<CompiledDevicePanel> {
+            return std::make_unique<CompiledMultibandCurveView>(pluginId);
+        },
+        // The graph, a band's ten knobs beside it, and the whole-device column.
+        .preferredSlotWidth = 1040,
+        .leftPanelWidth = MultibandEditorGeometry::kEditorSlotWidth,
+        .rightPanelWidth = MultibandEditorGeometry::kGlobalsSlotWidth,
+        .mixSlot = MB::kMixSlot,
+        .createLayout = []() -> std::unique_ptr<DeviceParamLayout> {
+            return std::make_unique<CompiledMultibandBandLayout>();
+        },
+    };
+    return kSpec;
+}
+
+void CompiledMultibandCurveView::bindDevice(
+    std::shared_ptr<magda::daw::audio::MagdaDevice> device) {
+    setCompiledPlugin(
+        std::dynamic_pointer_cast<magda::daw::audio::compiled::MagdaMultibandCompiledPlugin>(
+            std::move(device)));
+}
+
+}  // namespace magda::daw::ui

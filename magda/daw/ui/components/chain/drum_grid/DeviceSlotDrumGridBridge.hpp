@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "core/ControlTarget.hpp"
+#include "core/DeviceInfo.hpp"
+#include "core/MacroInfo.hpp"
+#include "core/ModInfo.hpp"
+#include "core/SelectionManager.hpp"
+#include "core/TypeIds.hpp"
+
+namespace magda::daw::ui {
+
+class DrumGridUI;
+class NodeComponent;
+
+namespace drum_grid_slot {
+
+bool isDrumGridPluginId(const juce::String& pluginId);
+
+void applySlotName(NodeComponent& slot, bool isDrumGrid, const juce::String& deviceName);
+
+bool shouldShowModButton(bool isDrumGrid, magda::DeviceType deviceType);
+
+bool shouldShowMacroButton(bool isDrumGrid, magda::DeviceType deviceType, bool isArpeggiator,
+                           bool isStepSequencer);
+
+bool shouldShowSidechainButton(bool isDrumGrid, bool canSidechain,
+                               bool supportsExternalMidiInputRouting);
+
+bool shouldShowCollapsedUiButton(bool isDrumGrid, bool isInternalDevice);
+
+juce::String getCollapsedName(bool isDrumGrid, const juce::String& drumGridName,
+                              const juce::String& fallbackName);
+
+int getPreferredContentWidth(bool isDrumGrid, const DrumGridUI* drumGridUI);
+
+bool layoutDrumGridUI(DrumGridUI* drumGridUI, juce::Rectangle<int> contentArea);
+
+void appendAvailableDevices(const magda::DeviceInfo* grid,
+                            std::vector<std::pair<magda::DeviceId, juce::String>>& devices);
+
+/// The parameter names of the devices on @p grid's pads, by device.
+void appendDeviceParamNames(const magda::DeviceInfo* grid,
+                            std::map<magda::DeviceId, std::vector<juce::String>>& paramsByDevice);
+
+}  // namespace drum_grid_slot
+
+}  // namespace magda::daw::ui

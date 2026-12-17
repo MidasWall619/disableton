@@ -29,7 +29,28 @@ The plan runs for three weeks, from December 17, 2026 to January 6, 2027:
 
 ## Status
 
-Repository scaffold only. The MAGDA source has not been imported yet.
+Week 1 in progress. MAGDA is imported (frozen at `6016c549`, see
+[MAGDA-README.md](MAGDA-README.md) for MAGDA's own notes), renamed to Disableton with
+its own icon, AI chat and stem splitting hidden, the update check off, and Live's
+keys in place. Our code and the list of every change to MAGDA's files are in
+[disableton/](disableton/README.md).
+
+## Trying it
+
+Every pull request and every change to `main` builds a Mac app you can download.
+[disableton/PLAYTEST.md](disableton/PLAYTEST.md) walks through installing and testing it.
+
+## Building it yourself
+
+On a Mac with Xcode, Homebrew, `ninja` and `cmake`:
+
+```bash
+make setup                     # fetch the submodules
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DMAGDA_LOCAL_LLM=OFF -DMAGDA_HAVE_CLAP=OFF -DMAGDA_BUILD_TESTS=OFF
+cmake --build build --target magda_daw_app
+open build/magda/daw/magda_daw_app_artefacts/Release/Disableton.app
+```
 
 ## License
 

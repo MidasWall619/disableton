@@ -1,0 +1,558 @@
+// SPDX-FileCopyrightText: Conceptual Machines
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "AutomationLaneHeader.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <ranges>
+#include <utility>
+#include <vector>
+
+#include "../../../core/AutomationCommands.hpp"
+#include "../../../core/AutomationManager.hpp"
+#include "../../../core/ParameterUtils.hpp"
+#include "../../../core/RangesHelpers.hpp"
+#include "../../../core/TrackManager.hpp"
+#include "../../../core/UndoManager.hpp"
+#include "../../state/TimelineController.hpp"
+#include "../../themes/ActiveTheme.hpp"
+#include "../../themes/FontManager.hpp"
+#include "AutomationLaneComponent.hpp"
+#include "BinaryData.h"
+
+namespace magda {
+
+namespace {
+
+// Shared base for the automation-lane header buttons (snap beat grid / snap value
+// / arm / bypass / delete). All five share the same rounded-rect chrome —
+// same corner radius, fill, and 1px darker border as SmallButtonLookAndFeel
+// — so they read as a single unified strip. Subclasses only supply the glyph.
+// Off: SURFACE background with a neutral-grey glyph.
+// On:  activeColour background with a white glyph (high contrast reversal).
+class LaneHeaderButton : public juce::Button {
+  public:
+    LaneHeaderButton(const juce::String& name, juce::Colour activeColour)
+        : juce::Button(name), activeColour_(activeColour) {}
+
+    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override {
+        auto bounds = getLocalBounds().toFloat().reduced(0.5f);
+        constexpr float corner = 3.0f;
+
+        const bool on = getToggleState();
+        const auto surface = ActiveTheme::getColour(ActiveTheme::SURFACE);
+        // Blended scheme: the active state is a muted accent (mixed well toward
+        // the panel surface) rather than a saturated fill, so the buttons sit
+        // quietly in the header instead of standing out against the dark bg.
+        juce::Colour bg = on ? activeColour_.interpolatedWith(surface, 0.62f) : surface;
+        if (isButtonDown)
+            bg = bg.darker(0.2f);
+        else if (isMouseOver)
+            bg = bg.brighter(0.1f);
+
+        g.setColour(bg);
+        g.fillRoundedRectangle(bounds, corner);
+        g.setColour(bg.darker(0.15f));
+        g.drawRoundedRectangle(bounds, corner, 1.0f);
+
+        // Glyph: a soft accent tint when on (reads as active without a loud
+        // fill), neutral grey when off.
+        juce::Colour glyph =
+            on ? activeColour_.brighter(0.5f) : ActiveTheme::getColour(ActiveTheme::ICON_NEUTRAL);
+        paintGlyph(g, glyph);
+    }
+
+  protected:
+    virtual void paintGlyph(juce::Graphics& g, juce::Colour colour) = 0;
+
+  private:
+    juce::Colour activeColour_;
+};
+
+// The glyphs are authored in #B3B3B3 and recoloured to whatever the button dictates.
+void drawLaneIcon(juce::Graphics& g, const juce::Drawable& icon, juce::Rectangle<float> bounds,
+                  juce::Colour colour) {
+    auto copy = icon.createCopy();
+    copy->replaceColour(juce::Colour(0xFFB3B3B3), colour);
+    ActiveTheme::applyToSvgIcon(*copy);
+    copy->drawWithin(g, bounds.reduced(bounds.getWidth() * 0.2f), juce::RectanglePlacement::centred,
+                     1.0f);
+}
+
+// The on/off toggles: snap to grid, snap to value, read.
+class IconLaneButton : public LaneHeaderButton {
+  public:
+    IconLaneButton(const juce::String& name, const void* svgData, int svgSize)
+        : LaneHeaderButton(name, ActiveTheme::getColour(ActiveTheme::ACCENT_PRIMARY)),
+          icon_(juce::Drawable::createFromImageData(svgData, svgSize)) {
+        setClickingTogglesState(true);
+    }
+
+    void paintGlyph(juce::Graphics& g, juce::Colour colour) override {
+        if (icon_ != nullptr)
+            drawLaneIcon(g, *icon_, getLocalBounds().toFloat(), colour);
+    }
+
+  private:
+    std::unique_ptr<juce::Drawable> icon_;
+};
+
+// Delete button: always uses the reddish-purple "danger" tint whether toggled
+// or not, with the bin glyph. Overrides the
+// base background so the user immediately reads it as destructive.
+class DeleteLaneButton : public LaneHeaderButton {
+  public:
+    DeleteLaneButton()
+        : LaneHeaderButton(
+              "Delete",
+              ActiveTheme::getColour(ActiveTheme::ACCENT_MODULATION)
+                  .interpolatedWith(ActiveTheme::getColour(ActiveTheme::STATUS_ERROR), 0.5f)
+                  .darker(0.2f)) {}
+
+    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override {
+        auto bounds = getLocalBounds().toFloat().reduced(0.5f);
+        constexpr float corner = 3.0f;
+
+        // Blended scheme: sit on the panel surface like the toggles; the X
+        // glyph carries a muted purple/red tint so it still reads as the
+        // destructive action without a loud fill.
+        const auto surface = ActiveTheme::getColour(ActiveTheme::SURFACE);
+        const auto accent =
+            ActiveTheme::getColour(ActiveTheme::ACCENT_MODULATION)
+                .interpolatedWith(ActiveTheme::getColour(ActiveTheme::STATUS_ERROR), 0.5f);
+        juce::Colour bg = surface;
+        if (isButtonDown)
+            bg = accent.interpolatedWith(surface, 0.62f);
+        else if (isMouseOver)
+            bg = accent.interpolatedWith(surface, 0.78f);
+
+        g.setColour(bg);
+        g.fillRoundedRectangle(bounds, corner);
+        g.setColour(bg.darker(0.15f));
+        g.drawRoundedRectangle(bounds, corner, 1.0f);
+
+        paintGlyph(g, accent.brighter(0.4f));
+    }
+
+    void paintGlyph(juce::Graphics& g, juce::Colour colour) override {
+        if (icon_ != nullptr)
+            drawLaneIcon(g, *icon_, getLocalBounds().toFloat(), colour);
+    }
+
+  private:
+    std::unique_ptr<juce::Drawable> icon_ =
+        juce::Drawable::createFromImageData(BinaryData::remove_svg, BinaryData::remove_svgSize);
+};
+
+// Lane mode toggle: a lane hosts EITHER automation clips OR a free-drawn
+// curve (issue #1087). Off = curve mode (wave glyph), On = clip mode (two
+// blocks glyph). Clicking converts the lane's data to the other mode
+// (undoable ConvertAutomationLaneTypeCommand).
+class LaneModeButton : public LaneHeaderButton {
+  public:
+    LaneModeButton()
+        : LaneHeaderButton("laneMode", ActiveTheme::getColour(ActiveTheme::ACCENT_PRIMARY)) {}
+
+    // Not an on/off toggle — both modes are first-class states with their
+    // own hue: clips = blue (the arrangement-object language), free-drawn
+    // curve = purple (the automation curve colour). Overrides the base's
+    // on/off scheme, which left curve mode looking inactive.
+    void paintButton(juce::Graphics& g, bool isMouseOver, bool isButtonDown) override {
+        auto bounds = getLocalBounds().toFloat().reduced(0.5f);
+        constexpr float corner = 3.0f;
+        const auto surface = ActiveTheme::getColour(ActiveTheme::SURFACE);
+        const auto accent = getToggleState()
+                                ? ActiveTheme::getColour(ActiveTheme::ACCENT_PRIMARY)
+                                : ActiveTheme::getColour(ActiveTheme::ACCENT_MODULATION);
+        juce::Colour bg = accent.interpolatedWith(surface, 0.62f);
+        if (isButtonDown)
+            bg = bg.darker(0.2f);
+        else if (isMouseOver)
+            bg = bg.brighter(0.1f);
+
+        g.setColour(bg);
+        g.fillRoundedRectangle(bounds, corner);
+        g.setColour(bg.darker(0.15f));
+        g.drawRoundedRectangle(bounds, corner, 1.0f);
+        paintGlyph(g, accent.brighter(0.5f));
+    }
+
+    void paintGlyph(juce::Graphics& g, juce::Colour colour) override {
+        auto bounds = getLocalBounds().toFloat();
+        auto glyph = bounds.reduced(bounds.getWidth() * 0.2f, bounds.getHeight() * 0.28f);
+        g.setColour(colour);
+
+        if (getToggleState()) {
+            // Clip mode: two blocks on the lane.
+            const float w = glyph.getWidth() * 0.44f;
+            g.fillRoundedRectangle(glyph.getX(), glyph.getY(), w, glyph.getHeight(), 1.5f);
+            g.fillRoundedRectangle(glyph.getRight() - w, glyph.getY(), w, glyph.getHeight(), 1.5f);
+        } else {
+            // Curve mode: a free-drawn ramp.
+            juce::Path curve;
+            curve.startNewSubPath(glyph.getX(), glyph.getBottom());
+            curve.cubicTo(glyph.getCentreX(), glyph.getBottom(), glyph.getCentreX(), glyph.getY(),
+                          glyph.getRight(), glyph.getY());
+            g.strokePath(curve, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+        }
+    }
+};
+
+}  // namespace
+
+std::unique_ptr<AutoLaneHeaderButtons> makeAutoLaneHeaderButtons(AutomationLaneId laneId,
+                                                                 juce::Component& host) {
+    auto entry = std::make_unique<AutoLaneHeaderButtons>();
+    entry->laneId = laneId;
+
+    entry->snapEditGridBtn = std::make_unique<IconLaneButton>(
+        "snapEditsToBeatGrid", BinaryData::lock_time_svg, BinaryData::lock_time_svgSize);
+    entry->snapEditGridBtn->setTooltip("Snap edits to beat grid");
+    host.addAndMakeVisible(*entry->snapEditGridBtn);
+
+    entry->snapValueBtn = std::make_unique<IconLaneButton>("snapValue", BinaryData::lock_value_svg,
+                                                           BinaryData::lock_value_svgSize);
+    entry->snapValueBtn->setTooltip("Snap values to parameter grid");
+    host.addAndMakeVisible(*entry->snapValueBtn);
+
+    // Read controls the stable Reading/Disabled state. Transient
+    // Touching/Writing states still show as powered because they return to
+    // Reading when the gesture ends.
+    entry->bypassBtn =
+        std::make_unique<IconLaneButton>("Read", BinaryData::read_svg, BinaryData::read_svgSize);
+    entry->bypassBtn->setTooltip("Automation on/off");
+    host.addAndMakeVisible(*entry->bypassBtn);
+
+    // Mode toggle: clip lane vs free-drawn curve lane. Converts the lane's
+    // existing data to the other representation (undoable).
+    entry->modeBtn = std::make_unique<LaneModeButton>();
+    entry->modeBtn->setTooltip("Lane mode: clips / free draw");
+    host.addAndMakeVisible(*entry->modeBtn);
+
+    // Delete button: a reddish-purple bin. Replaces the old "lane options"
+    // menu; clearing points is handled via the Backspace key instead.
+    entry->deleteBtn = std::make_unique<DeleteLaneButton>();
+    entry->deleteBtn->setTooltip("Delete automation lane");
+    host.addAndMakeVisible(*entry->deleteBtn);
+
+    // Wire click handlers. Capture laneId by value so the lambda survives
+    // rebuilds (the raw pointer would dangle if the entry is later destroyed,
+    // but the laneId lookup is safe).
+    AutomationLaneId id = laneId;
+    entry->snapEditGridBtn->onClick = [id]() {
+        auto& mgr = AutomationManager::getInstance();
+        if (const auto* lane = mgr.getLane(id))
+            mgr.setLaneSnapEditsToBeatGrid(id, !lane->snapEditsToBeatGrid);
+    };
+    entry->snapValueBtn->onClick = [id]() {
+        auto& mgr = AutomationManager::getInstance();
+        if (const auto* lane = mgr.getLane(id))
+            mgr.setLaneSnapValue(id, !lane->snapValue);
+    };
+    entry->bypassBtn->onClick = [id]() {
+        auto& mgr = AutomationManager::getInstance();
+        if (const auto* lane = mgr.getLane(id))
+            mgr.setLaneEnabled(id, isAutomationPersistentlyDisabled(lane->authorityState));
+    };
+    entry->modeBtn->onClick = [id]() {
+        // A lane whose curve spans less than a bar (e.g. just the seed
+        // point) converts into a one-bar clip, per the time signature.
+        double barBeats = 4.0;
+        if (auto* tc = TimelineController::getCurrent())
+            barBeats = tc->getState().tempo.beatsPerBar();
+        UndoManager::getInstance().executeCommand(
+            std::make_unique<ConvertAutomationLaneTypeCommand>(id, barBeats));
+    };
+    entry->deleteBtn->onClick = [id]() {
+        UndoManager::getInstance().executeCommand(
+            std::make_unique<DeleteAutomationLaneCommand>(id));
+    };
+
+    return entry;
+}
+
+void syncAutoLaneHeaderButtonStates(AutoLaneHeaderButtons& buttons,
+                                    const AutomationLaneInfo& lane) {
+    buttons.snapEditGridBtn->setToggleState(lane.snapEditsToBeatGrid, juce::dontSendNotification);
+    buttons.snapValueBtn->setToggleState(lane.snapValue, juce::dontSendNotification);
+    buttons.bypassBtn->setToggleState(!isAutomationPersistentlyDisabled(lane.authorityState),
+                                      juce::dontSendNotification);
+    // Mode glyph: on = clip lane, off = free-drawn curve lane.
+    buttons.modeBtn->setToggleState(lane.isClipBased(), juce::dontSendNotification);
+    buttons.modeBtn->repaint();
+}
+
+// The lane mode toggle lives in the title row's right slot, walled off by a
+// vertical divider: it converts the lane's data (clips <-> free-drawn
+// curve), so it must not sit in the everyday toggle cluster — and the lane
+// content area's right edge belongs to the value scale labels.
+constexpr int kModeBtnSize = 16;
+constexpr int kModeSlotMargin = 5;
+constexpr int kModeSlotWidth = kModeBtnSize + kModeSlotMargin * 2;
+
+void layoutAutoLaneHeaderButtons(AutoLaneHeaderButtons& buttons, const AutomationLaneInfo& lane,
+                                 int laneTopY, int headerWidth, int topInset) {
+    constexpr int kBtnSize = 20;
+    constexpr int kBtnGap = 3;
+    constexpr int kLeftMargin = 6;
+    constexpr int kTopMargin = 4;
+
+    const bool inView = lane.expanded;
+    buttons.snapEditGridBtn->setVisible(inView);
+    buttons.snapValueBtn->setVisible(inView);
+    buttons.bypassBtn->setVisible(inView);
+    buttons.modeBtn->setVisible(inView);
+    buttons.deleteBtn->setVisible(inView);
+
+    if (!inView)
+        return;
+
+    int btnY = laneTopY + topInset + AutomationLaneComponent::HEADER_HEIGHT + kTopMargin;
+    int x = kLeftMargin;
+    auto place = [&](juce::Button& b) {
+        b.setBounds(x, btnY, kBtnSize, kBtnSize);
+        x += (kBtnSize + kBtnGap);
+    };
+    place(*buttons.snapEditGridBtn);
+    place(*buttons.snapValueBtn);
+    place(*buttons.bypassBtn);
+    place(*buttons.deleteBtn);
+
+    // Mode toggle: title-row right slot (see kModeSlotWidth above).
+    const int titleY = laneTopY + topInset;
+    buttons.modeBtn->setBounds(headerWidth - kModeSlotMargin - kModeBtnSize,
+                               titleY + (AutomationLaneComponent::HEADER_HEIGHT - kModeBtnSize) / 2,
+                               kModeBtnSize, kModeBtnSize);
+}
+
+std::vector<AutomationGridTick> automationGridTicks(const AutomationTarget& target,
+                                                    const ParameterInfo& paramInfo) {
+    const auto tickAt = [&paramInfo](double realValue) {
+        return static_cast<double>(
+            ParameterUtils::realToNormalized(static_cast<float>(realValue), paramInfo));
+    };
+    const auto asLabelledTick = [&tickAt](const auto& tick) {
+        return std::pair{tickAt(tick.first), juce::String(tick.second)};
+    };
+
+    static constexpr double kQuarterNorms[] = {0.0, 0.25, 0.5, 0.75, 1.0};
+
+    std::vector<AutomationGridTick> gridValues;
+    if (paramInfo.scale == ParameterScale::FaderDB) {
+        static constexpr std::pair<double, const char*> kDbTicks[] = {
+            {6.0, "6"},     {3.0, "3"},     {0.0, "0"},     {-6.0, "-6"},  {-12.0, "-12"},
+            {-18.0, "-18"}, {-24.0, "-24"}, {-36.0, "-36"}, {-48.0, "-48"}};
+        gridValues = kDbTicks | std::views::transform(asLabelledTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else if (target.kind == ControlTarget::Kind::TrackPan) {
+        static constexpr std::pair<double, const char*> kPanTicks[] = {
+            {1.0, "R"}, {0.5, "50R"}, {0.0, "C"}, {-0.5, "50L"}, {-1.0, "L"}};
+        gridValues = kPanTicks | std::views::transform(asLabelledTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else if (paramInfo.scale == ParameterScale::Boolean) {
+        // A switch has exactly two meaningful positions. Without
+        // this it falls through to the 10% grid at the bottom of
+        // the chain and reads as a continuous percentage.
+        gridValues.emplace_back(1.0, "On");
+        gridValues.emplace_back(0.0, "Off");
+    } else if (paramInfo.isBipolar()) {
+        // Bipolar params (EQ gain, pitch, etc): symmetric labels
+        // around zero so the 0 line lands mid-lane. Use the larger
+        // |bound| so extremes land on both ends regardless of
+        // asymmetry.
+        const float absMax = std::max(std::abs(paramInfo.minValue), std::abs(paramInfo.maxValue));
+        const double realTicks[] = {absMax, absMax * 0.5, 0.0, -absMax * 0.5, -absMax};
+        const auto asSignedTick = [&](double real) {
+            const int rounded = static_cast<int>(std::round(real));
+            const juce::String label =
+                rounded > 0 ? "+" + juce::String(rounded) : juce::String(rounded);
+            return std::pair{tickAt(real), label + paramInfo.unit};
+        };
+        gridValues = realTicks | std::views::transform(asSignedTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else if (paramInfo.scale == ParameterScale::Discrete && !paramInfo.choices.empty()) {
+        // Discrete: use the choices array as label source. Each
+        // index maps to a real value (0..N-1) — sample evenly so
+        // the lane shows musical labels (e.g. "1 Bar", "1/4",
+        // "1/8") instead of falling through to the 10% fallback.
+        // If the parameter curated a sparse labelTicks set (e.g.
+        // sync division skipping the triplet/dotted entries that
+        // snap on playback), use it directly so the thinner can't
+        // re-introduce the labels we deliberately excluded.
+        if (!paramInfo.labelTicks.empty()) {
+            gridValues = paramInfo.labelTicks | std::views::transform(asLabelledTick) |
+                         toStd<std::vector<AutomationGridTick>>();
+        } else {
+            const auto asChoiceTick = [&](int index) {
+                return std::pair{tickAt(index), paramInfo.choices[static_cast<size_t>(index)]};
+            };
+            gridValues = std::views::iota(0, static_cast<int>(paramInfo.choices.size())) |
+                         std::views::transform(asChoiceTick) |
+                         toStd<std::vector<AutomationGridTick>>();
+        }
+    } else if (paramInfo.unit.isNotEmpty()) {
+        // Unipolar with unit: evenly spaced in normalized space,
+        // labelled with the real value in the parameter's own unit.
+        const auto asUnitTick = [&](double norm) {
+            const float real =
+                ParameterUtils::normalizedToReal(static_cast<float>(norm), paramInfo);
+            return std::pair{norm,
+                             juce::String(static_cast<int>(std::round(real))) + paramInfo.unit};
+        };
+        gridValues = kQuarterNorms | std::views::transform(asUnitTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else if (paramInfo.displayText) {
+        // displayText expects a
+        // plugin-native value — NOT normalized [0,1]. Sample the
+        // REAL value at each visual position so any scaleAnchor
+        // skew is honoured, then project from info-range onto the
+        // plugin-native range so the provider sees what it expects.
+        const float teSpan = paramInfo.teMaxValue - paramInfo.teMinValue;
+        const float infoSpan = paramInfo.maxValue - paramInfo.minValue;
+        const auto asDisplayTick = [&](double norm) {
+            float teRaw = NAN;
+            if (infoSpan > 0.0f) {
+                const float real =
+                    ParameterUtils::normalizedToReal(static_cast<float>(norm), paramInfo);
+                const float normInInfo = (real - paramInfo.minValue) / infoSpan;
+                teRaw = paramInfo.teMinValue + normInInfo * teSpan;
+            } else {
+                teRaw = paramInfo.teMinValue + static_cast<float>(norm) * teSpan;
+            }
+            const auto text = paramInfo.displayText->format(teRaw);
+            return std::pair{
+                norm, text.isNotEmpty() ? text : juce::String(static_cast<int>(norm * 100)) + "%"};
+        };
+        gridValues = kQuarterNorms | std::views::transform(asDisplayTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else if (!paramInfo.valueTable.empty()) {
+        const auto asTableTick = [&](double norm) {
+            const int idx = juce::jlimit(
+                0, static_cast<int>(paramInfo.valueTable.size()) - 1,
+                static_cast<int>(std::round(norm * (paramInfo.valueTable.size() - 1))));
+            return std::pair{norm, paramInfo.valueTable[static_cast<size_t>(idx)].trim()};
+        };
+        gridValues = kQuarterNorms | std::views::transform(asTableTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    } else {
+        const auto asPercentTick = [](int step) {
+            return std::pair{step / 10.0, juce::String(step * 10) + "%"};
+        };
+        gridValues = std::views::iota(1, 10) | std::views::transform(asPercentTick) |
+                     toStd<std::vector<AutomationGridTick>>();
+    }
+
+    return gridValues;
+}
+
+std::vector<AutomationGridTick> thinAutomationGridTicks(std::vector<AutomationGridTick> ticks,
+                                                        int maxLabels) {
+    if (maxLabels >= static_cast<int>(ticks.size()))
+        return ticks;
+    if (maxLabels == 1)
+        return {ticks[ticks.size() / 2]};
+
+    const auto srcMax = static_cast<double>(ticks.size() - 1);
+    const auto sampleAt = [&](int i) {
+        const auto srcIdx =
+            static_cast<size_t>(std::round(static_cast<double>(i) * srcMax / (maxLabels - 1)));
+        return ticks[srcIdx];
+    };
+
+    return std::views::iota(0, maxLabels) | std::views::transform(sampleAt) |
+           toStd<std::vector<AutomationGridTick>>();
+}
+
+void paintAutomationLaneHeader(juce::Graphics& g, const AutomationLaneInfo& lane, int laneTopY,
+                               int width, int laneHeight, int topInset) {
+    const int y = laneTopY + topInset;
+
+    // Header area for this automation lane
+    auto headerArea = juce::Rectangle<int>(0, y, width, AutomationLaneComponent::HEADER_HEIGHT);
+
+    // Header background
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_LANE_HEADER));
+    g.fillRect(headerArea);
+
+    // Header border
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_DIVIDER));
+    g.drawHorizontalLine(headerArea.getBottom() - 1, static_cast<float>(headerArea.getX()),
+                         static_cast<float>(headerArea.getRight()));
+
+    // Right slot: the lane mode toggle sits here (layout above); wall it off
+    // from the name/watermark with a vertical divider.
+    auto nameArea = headerArea.reduced(4, 2);
+    nameArea.removeFromRight(kModeSlotWidth);
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_GUIDE));
+    g.drawVerticalLine(width - kModeSlotWidth, static_cast<float>(headerArea.getY() + 3),
+                       static_cast<float>(headerArea.getBottom() - 3));
+
+    // Parameter name
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_TEXT));
+    g.setFont(FontManager::getInstance().getUIFont(11.0f));
+    g.drawText(lane.getDisplayName(), nameArea, juce::Justification::centredLeft);
+
+    // Track-name watermark on the right edge so a lane reads which track /
+    // device it belongs to (e.g. "Gain ........ Master") without crowding the
+    // param name. Faint so it sits behind the active content.
+    if (const auto* track = TrackManager::getInstance().getTrack(lane.target.devicePath.trackId)) {
+        if (track->name.isNotEmpty()) {
+            g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_TEXT).withAlpha(0.32f));
+            g.setFont(FontManager::getInstance().getUIFont(10.0f));
+            g.drawText(track->name, nameArea, juce::Justification::centredRight);
+        }
+    }
+
+    // Value tick marks and labels in the lane content area
+    {
+        // Match CurveEditorBase's padding (5px) so ticks align with grid lines
+        constexpr int curvePadding = 5;
+        int contentTop = y + AutomationLaneComponent::HEADER_HEIGHT + curvePadding;
+        int contentBottom =
+            y + laneHeight - AutomationLaneComponent::RESIZE_HANDLE_HEIGHT - curvePadding;
+        int contentHeight = contentBottom - contentTop;
+        auto rightEdge = static_cast<float>(width);
+        constexpr float tickLen = 5.0f;
+
+        if (contentHeight > 20) {
+            const auto paramInfo = getParameterInfoForTarget(lane.target);
+
+            g.setFont(FontManager::getInstance().getUIFont(8.0f));
+            constexpr int labelH = 10;
+            // Thin labels to what vertically fits. Very short lanes collapse to
+            // a single centre label; otherwise evenly spaced samples are picked
+            // across the range (endpoints included whenever at least two labels
+            // fit), while tall lanes show every sample.
+            constexpr int labelSpacing = labelH + 6;
+            const int maxLabels = juce::jmax(1, contentHeight / labelSpacing);
+            const auto gridValues =
+                thinAutomationGridTicks(automationGridTicks(lane.target, paramInfo), maxLabels);
+
+            for (const auto& [norm, label] : gridValues) {
+                int tickY = contentTop + static_cast<int>((1.0 - norm) * contentHeight);
+                // Tick
+                g.setColour(
+                    ActiveTheme::getColour(ActiveTheme::TEXT_BRIGHT).withAlpha(0x66 / 255.0f));
+                g.drawHorizontalLine(tickY, rightEdge - tickLen, rightEdge);
+                // Label — clamp vertically so min/max labels flush against the
+                // lane edges instead of clipping against the header / resize
+                // handle.
+                g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_SCALE_LABEL));
+                int labelTop = juce::jlimit(contentTop, contentBottom - labelH, tickY - 5);
+                auto labelBounds = juce::Rectangle<int>(2, labelTop, width - 10, labelH);
+                g.drawText(label, labelBounds, juce::Justification::centredRight);
+            }
+        }
+    }
+
+    // Bottom border — matches the resize handle area on the content side
+    int borderY = y + laneHeight - AutomationLaneComponent::RESIZE_HANDLE_HEIGHT;
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_DIVIDER));
+    g.fillRect(0, borderY, width, AutomationLaneComponent::RESIZE_HANDLE_HEIGHT);
+    g.setColour(ActiveTheme::getColour(ActiveTheme::AUTOMATION_DIVIDER_LIGHT));
+    g.drawHorizontalLine(borderY, 0.0f, static_cast<float>(width));
+}
+
+}  // namespace magda

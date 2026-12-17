@@ -1,0 +1,46 @@
+target_sources(magda_daw_app PRIVATE
+    PanelContentFactory.cpp
+    PluginBrowserContent.cpp
+    MediaExplorerContent.cpp
+    SearchTextEditor.cpp
+    MediaDbBrowserContent.cpp
+    MediaDbFilterWidgets.cpp
+    PresetCategoryTree.cpp
+    ConsoleTranscript.cpp
+    PresetBrowserContent.cpp
+    EmptyContent.cpp
+    AIChatConsoleContent.cpp
+    SpeechModel.cpp
+    SlashCommands.cpp
+    ScriptingConsoleContent.cpp
+    PanelContent.cpp
+    TrackChainContent.cpp
+    TrackChainHeaderParts.cpp
+    MidiEditorContent.cpp
+    PianoRollContent.cpp
+    DrumGridClipContent.cpp
+    ChordClipContent.cpp
+    AutomationClipEditorContent.cpp
+    WaveformEditorContent.cpp
+    AudioClipPropertiesContent.cpp
+    ChordPanelContent.cpp
+    PostFxPanelContent.cpp
+    VersionsContent.cpp
+    PanelContent.hpp
+    PanelContentFactory.hpp
+    PluginBrowserContent.hpp
+    PluginBrowserOrder.hpp
+    MediaExplorerContent.hpp
+    PresetBrowserContent.hpp
+    EmptyContent.hpp
+    AIChatConsoleContent.hpp
+    SpeechModel.hpp
+    ScriptingConsoleContent.hpp
+    TrackChainContent.hpp
+    TrackChainHeaderParts.hpp
+    PianoRollContent.hpp
+    WaveformEditorContent.hpp
+    VersionsContent.hpp
+)
+
+add_subdirectory(inspector)
