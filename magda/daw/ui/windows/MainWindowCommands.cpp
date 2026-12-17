@@ -188,6 +188,7 @@ void MainWindow::MainComponent::getAllCommands(juce::Array<juce::CommandID>& com
         showToolPalette,
 #if DISABLETON
         zoomToSelection, zoomBack, zoomToFitWidth, editCursorEarlier, editCursorLater,
+        toggleAutomationWrite,
 #endif
         // Help
         about,
@@ -677,6 +678,9 @@ void MainWindow::MainComponent::getCommandInfo(juce::CommandID commandID,
         case editCursorEarlier:
             result.setInfo("Move Insert Marker Earlier",
                            "Move the insert marker one grid step left", "Transport", 0);
+            break;
+        case toggleAutomationWrite:
+            result.setInfo("Automation Arm", "Turn automation recording on or off", "Transport", 0);
             break;
         case editCursorLater:
             result.setInfo("Move Insert Marker Later", "Move the insert marker one grid step right",
@@ -2207,6 +2211,12 @@ bool MainWindow::MainComponent::perform(const InvocationInfo& info) {
             zoomBeforeZoomToSelection_.reset();
             return true;
         }
+
+        case toggleAutomationWrite:
+            if (transportPanel == nullptr)
+                return false;
+            transportPanel->toggleAutomationWrite();
+            return true;
 
         case zoomToFitWidth:
             if (mainView == nullptr)

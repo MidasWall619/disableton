@@ -100,6 +100,10 @@ class TransportPanel : public juce::Component,
                         bool punchOutEnabled);
 
     void setAutomationWriteEnabled(bool enabled);
+#if DISABLETON
+    /// Same as clicking the Automation Write button.
+    void toggleAutomationWrite();
+#endif
     void setAutomationMode(AutomationMode mode);
     AutomationMode getAutomationMode() const {
         return automationMode_;

@@ -16,6 +16,7 @@
 #include "disableton/Disableton.hpp"
 #include "disableton/Layout.hpp"
 #include "disableton/LiveKeymap.hpp"
+#include "disableton/SoundBoard.hpp"
 #include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "magda/daw/core/AutomationManager.hpp"
@@ -431,6 +432,17 @@ TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][
             for (const auto& key : binding.keys)
                 CHECK(seen.insert({key.getKeyCode(), key.getModifiers().getRawFlags()}).second);
     }
+}
+
+TEST_CASE("The SoundBoard's Right Cmd arms automation", "[disableton][keys]") {
+    const auto on = juce::MidiMessage::controllerEvent(1, 85, 127);
+    const auto off = juce::MidiMessage::controllerEvent(1, 85, 0);
+    CHECK(disableton::soundBoardAutomationArm("SoundBoard Instrument", on) == true);
+    CHECK(disableton::soundBoardAutomationArm("SoundBoard Instrument", off) == false);
+    CHECK_FALSE(disableton::soundBoardAutomationArm("Other Keyboard", on).has_value());
+    CHECK_FALSE(disableton::soundBoardAutomationArm("SoundBoard Instrument",
+                                                    juce::MidiMessage::controllerEvent(1, 1, 127))
+                    .has_value());
 }
 
 TEST_CASE("A new project opens as our starting song", "[disableton][song]") {

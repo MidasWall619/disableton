@@ -105,6 +105,8 @@ enum {
     zoomToFitWidth = 0x400F,     // W: the whole song
     editCursorEarlier = 0x4010,  // Left: one grid step
     editCursorLater = 0x4011,    // Right: one grid step
+    toggleAutomationWrite =
+        0x4012,  // the transport's Automation Write button (Live: Automation Arm)
 #endif
 
     // Help menu
