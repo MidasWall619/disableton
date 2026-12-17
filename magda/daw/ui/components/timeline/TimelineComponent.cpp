@@ -166,16 +166,30 @@ void TimelineComponent::timelineStateChanged(const TimelineState& state, ChangeF
     }
 
     // Playhead and tempo/time-sig don't affect cached pixel positions (ppb zoom) directly.
+    int oldPlayheadX = 0;
     if (hasFlag(changes, ChangeFlags::Playhead)) {
+        oldPlayheadX = beatToX(playheadPositionBeats);
         playheadPositionBeats = state.playhead.getCurrentPositionBeats();
-        needsRepaint = true;
     }
     tempoBPM = state.tempo.bpm;
     timeSignatureNumerator = state.tempo.timeSignatureNumerator;
     timeSignatureDenominator = state.tempo.timeSignatureDenominator;
 
-    if (needsRepaint)
+    if (needsRepaint) {
         repaint();
+#if DISABLETON  // A moving playhead repaints only the strips it leaves and enters, ~33 times a second
+    } else if (hasFlag(changes, ChangeFlags::Playhead)) {
+        const int newPlayheadX = beatToX(playheadPositionBeats);
+        if (newPlayheadX != oldPlayheadX) {
+            constexpr int kHalfWidth = 6;  // the 5-px shadow, one px to its right
+            repaint(oldPlayheadX - kHalfWidth, 0, 2 * kHalfWidth + 1, getHeight());
+            repaint(newPlayheadX - kHalfWidth, 0, 2 * kHalfWidth + 1, getHeight());
+        }
+#else
+    } else if (hasFlag(changes, ChangeFlags::Playhead)) {
+        repaint();
+#endif
+    }
 }
 
 void TimelineComponent::paint(juce::Graphics& g) {
