@@ -59,7 +59,10 @@ target_include_directories(lua_static
 # Lua compiles as C; tell it which platform features are available so the
 # stdlib (loadlib, os.execute, etc.) link properly. We will sandbox these at
 # runtime, but the symbols still need to resolve.
-if(APPLE)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # DISABLETON: iOS has no system(); Lua's own switch turns os.execute into a no-op.
+    target_compile_definitions(lua_static PRIVATE LUA_USE_MACOSX LUA_USE_IOS)
+elseif(APPLE)
     target_compile_definitions(lua_static PRIVATE LUA_USE_MACOSX)
 elseif(UNIX)
     target_compile_definitions(lua_static PRIVATE LUA_USE_LINUX)

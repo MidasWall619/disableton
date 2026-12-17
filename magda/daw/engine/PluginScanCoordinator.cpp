@@ -61,7 +61,8 @@ juce::File PluginScanCoordinator::getScannerExecutable() {
             tryCandidate(appBundle.getParentDirectory().getChildFile("magda_plugin_scanner.exe"));
         found != juce::File())
         return found;
-#else
+// DISABLETON: phones have no scanner helper, so they look nowhere.
+#elif JUCE_LINUX
     // Resolve /proc/self/exe directly to find the real executable path.
     // JUCE's currentApplicationFile uses dladdr which on glibc returns argv[0]
     // for the main program. Inside an AppImage the type-2 runtime sets argv[0]
