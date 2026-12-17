@@ -113,6 +113,9 @@ const FactoryThemeAsset kFactoryThemeAssets[] = {
     {"concrete-warehouse", BinaryData::concrete_warehouse_json,
      BinaryData::concrete_warehouse_jsonSize},
     {"neon-cyberpunk", BinaryData::neon_cyberpunk_json, BinaryData::neon_cyberpunk_jsonSize},
+#if DISABLETON  // Our default theme (disableton/assets/themes/wasp.json)
+    {"wasp", BinaryData::wasp_json, BinaryData::wasp_jsonSize},
+#endif
 };
 
 }  // namespace

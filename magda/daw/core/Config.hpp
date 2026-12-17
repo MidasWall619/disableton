@@ -15,6 +15,9 @@
 #include <string>
 #include <vector>
 
+#if DISABLETON
+    #include "disableton/Layout.hpp"
+#endif
 #include "ChannelNames.hpp"
 #include "ClipTypes.hpp"
 #include "DefaultColourPalette.hpp"
@@ -1697,7 +1700,11 @@ class Config {
 
     // Panel collapse state (persisted across sessions)
     bool leftPanelCollapsed = false;
+#if DISABLETON  // Inspector starts collapsed (disableton/include/disableton/Layout.hpp)
+    bool rightPanelCollapsed = disableton::kInspectorStartsCollapsed;
+#else
     bool rightPanelCollapsed = false;
+#endif
     bool bottomPanelCollapsed = false;
 
     // Panel sizes (0 = use LayoutConfig default)
@@ -1767,7 +1774,11 @@ class Config {
     int narrowTrackWidth = 80;
     int mediumTrackWidth = 96;
     int wideTrackWidth = 140;
-    bool scrollbarOnLeft = false;               // Scrollbar on right by default
+#if DISABLETON  // Track headers right of the clips (disableton/include/disableton/Layout.hpp)
+    bool scrollbarOnLeft = disableton::kTrackHeadersOnRight;
+#else
+    bool scrollbarOnLeft = false;  // Scrollbar on right by default
+#endif
     bool arrangementScrollbarsAutoHide = true;  // Hover-reveal scrollbars by default
 
     // UI scale: 0 = Auto (pick from display DPI), otherwise an explicit factor (1.0, 1.25, …)
@@ -1775,7 +1786,11 @@ class Config {
 
     // Runtime theme selection. "dark" is deliberately the compatibility
     // default for configurations written before themes existed.
+#if DISABLETON  // Wasp theme (disableton/include/disableton/Layout.hpp)
+    std::string theme = disableton::kDefaultTheme;
+#else
     std::string theme = "dark";
+#endif
 
     // UI spacing density multiplier (1.0 = normal). Clamped to [0.6, 1.4].
     double uiDensityScale = 1.0;

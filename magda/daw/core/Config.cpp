@@ -215,6 +215,9 @@ juce::var Config::toVar() const {
     root->setProperty("arrangementScrollbarsAutoHide", arrangementScrollbarsAutoHide);
     root->setProperty("uiScale", uiScale);
     root->setProperty("theme", toJuceString(theme));
+#if DISABLETON
+    root->setProperty("disabletonLayout", disableton::kLayoutVersion);
+#endif
     root->setProperty("uiDensityScale", uiDensityScale);
     root->setProperty("trackColourStyle", toJuceString(trackColourStyle));
     root->setProperty("showTrackIORouting", showTrackIORouting);
@@ -687,6 +690,16 @@ void Config::fromVar(const juce::var& parsed) {
         getBool("arrangementScrollbarsAutoHide", arrangementScrollbarsAutoHide);
     uiScale = getDouble("uiScale", uiScale);
     setTheme(getString("theme", theme));
+#if DISABLETON
+    // Settings from before our layout (disableton/include/disableton/Layout.hpp) take it up once.
+    if (getInt("disabletonLayout", 0) < disableton::kLayoutVersion) {
+        setTheme(disableton::kDefaultTheme);
+        scrollbarOnLeft = disableton::kTrackHeadersOnRight;
+        rightPanelCollapsed = disableton::kInspectorStartsCollapsed;
+        leftPanelTabs = {};
+        rightPanelTabs = {};
+    }
+#endif
     setUIDensityScale(getDouble("uiDensityScale", uiDensityScale));
     setTrackColourStyle(getString("trackColourStyle", trackColourStyle));
     showTrackIORouting = getBool("showTrackIORouting", showTrackIORouting);

@@ -362,6 +362,8 @@ juce_add_binary_data(MagdaAssets
     # themes and the user's own files (see UserTheme.cpp).
     ../../assets/themes/concrete_warehouse.json
     ../../assets/themes/neon_cyberpunk.json
+    # DISABLETON: our Wasp theme, the default (disableton/include/disableton/Layout.hpp)
+    ../../disableton/assets/themes/wasp.json
 )
 
 # =============================================================================
