@@ -8,9 +8,17 @@
 namespace magda::daw::audio::compiled {
 
 constexpr AliasSpec kAliases[] = {
-    {"attack", 0, "Attack"}, {"release", 1, "Release"},     {"mix", 2, "Mix"},
-    {"output", 3, "Output"}, {"threshold", 4, "Threshold"}, {"ratio", 5, "Ratio"},
+    {"attack", 0, "Attack"},
+    {"release", 1, "Release"},
+    {"mix", 2, "Mix"},
+    {"output", 3, "Output"},
+    {"threshold", 4, "Threshold"},
+    {"ratio", 5, "Ratio"},
     {"range", 6, "Range"},
+    // DISABLETON
+    {"hold", 7, "Hold"},
+    {"flip", 8, "Flip"},
+    {"key_filter", 9, "Key Filter"},
 };
 
 const CompiledPluginSpec& getMagdaGateExpanderSpec() {
@@ -23,7 +31,10 @@ const CompiledPluginSpec& getMagdaGateExpanderSpec() {
             "Threshold sets where the gate opens; Ratio shapes the slope; "
             "Range bounds the deepest cut. "
             "Attack and Release shape the envelope; "
-            "Mix blends the gated signal back against dry for parallel gating.",
+            "Mix blends the gated signal back against dry for parallel gating. "
+            // DISABLETON
+            "Hold keeps it open after the level falls, Flip ducks above the threshold "
+            "instead, Key Filter high-passes what it listens to, and a sidechain can be the key.",
         .createDevice = [](const DevicePluginCreationContext&) -> std::unique_ptr<MagdaDevice> {
             return std::make_unique<MagdaGateExpanderCompiledPlugin>();
         },

@@ -63,8 +63,34 @@ std::vector<SlotInfo> GateExpander::slotInfos() const {
                          .minValue = 0.0f,
                          .maxValue = 80.0f,
                          .defaultValue = 60.0f};
+    // DISABLETON
+    infos[kHoldSlot] = {.name = "Hold",
+                        .unit = "ms",
+                        .scale = sdk::ParameterScale::Linear,
+                        .minValue = 0.0f,
+                        .maxValue = 500.0f,
+                        .defaultValue = 0.0f};
+    infos[kFlipSlot] = {.name = "Flip",
+                        .scale = sdk::ParameterScale::Discrete,
+                        .minValue = 0.0f,
+                        .maxValue = 1.0f,
+                        .defaultValue = 0.0f,
+                        .choices = {"Off", "On"}};
+    infos[kKeyFilterSlot] = {.name = "Key Filter",
+                             .unit = "Hz",
+                             .scale = sdk::ParameterScale::Logarithmic,
+                             .minValue = 20.0f,
+                             .maxValue = 2000.0f,
+                             .defaultValue = 20.0f,
+                             .scaleAnchor = 200.0f};
 
     return infos;
+}
+
+void GateExpander::beforeCompute(sdk::ProcessContext& context, int engineIndex) {
+    // DISABLETON: the dsp listens to the sidechain only while one is routed.
+    if (auto* useSidechain = zoneForIdx(engineIndex, kUseSidechainHiddenSlot))
+        *useSidechain = context.sidechain && context.sidechain->numChannels() > 0 ? 1.0f : 0.0f;
 }
 
 }  // namespace magda::devices::faust

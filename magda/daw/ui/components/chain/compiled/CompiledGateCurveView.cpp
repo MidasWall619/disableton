@@ -263,13 +263,23 @@ void CompiledGateCurveView::paint(juce::Graphics& g) {
 }
 
 const CompiledPresentationSpec& getMagdaGatePresentation() {
+    // DISABLETON: pages for the envelope and the key; threshold, ratio and range stay on the curve.
+    using Gate = magda::daw::audio::compiled::MagdaGateExpanderCompiledPlugin;
+    static constexpr int kKnobSlots[] = {
+        Gate::kAttackSlot, Gate::kHoldSlot,      Gate::kReleaseSlot,  //
+        Gate::kFlipSlot,   Gate::kKeyFilterSlot, Gate::kOutputSlot,
+    };
+    static constexpr const char* kKnobPages[] = {"Envelope", "Key"};
     static const CompiledPresentationSpec kSpec{
         .pluginId = magda::daw::audio::compiled::MagdaGateExpanderCompiledPlugin::xmlTypeName,
-        .layoutCellCount = 6,
+        .layoutCellCount = Gate::kHostSlotCount,  // DISABLETON
         .layoutCellsPerRow = 3,
         .createPanel = [](juce::String pluginId) -> std::unique_ptr<CompiledDevicePanel> {
             return std::make_unique<CompiledGateCurveView>(pluginId);
         },
+        .knobSlots = kKnobSlots,  // DISABLETON
+        .knobColumns = 3,
+        .knobPageNames = kKnobPages,
         .mixSlot = magda::daw::audio::compiled::MagdaGateExpanderCompiledPlugin::kMixSlot,
     };
     return kSpec;

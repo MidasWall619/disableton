@@ -75,8 +75,11 @@ app code.
 | `magda/devices/faust/effects/AutoPan.hpp`, `.cpp` | Our Auto Pan: pan or tremolo, free or synced LFO locked to the song, Phase, Offset, Smooth |
 | `MagdaAutoPanCompiledPlugin.*`, `CompiledAutoPanView.*` (beside the Bus Compressor's) | The Auto Pan in the browser (Modulation), its level curves and knob pages |
 | `tests/dsp/test_auto_pan.cpp` | Tests for the Auto Pan |
+| `magda/daw/audio/faust_dsp/compiled/dynamics/magda_gate_expander.dsp`, `magda/devices/faust/effects/GateExpander.*` | Gate: sidechain key, Hold, Flip (duck), Key Filter |
+| `MagdaGateExpanderCompiledPlugin.cpp`, `CompiledGateCurveView.cpp` | Their names, description and knob pages |
+| `tests/dsp/test_gate_key.cpp` | Tests for the Gate's new controls |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's new controls |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
