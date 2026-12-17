@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Disableton's own checks: our name, what we switch off, and Live's keys.
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -22,6 +24,8 @@
 #include "magda/daw/core/TrackPropertyCommands.hpp"
 #include "magda/daw/core/UndoManager.hpp"
 #include "magda/daw/core/UpdateChecker.hpp"
+#include "magda/daw/engine/AudioEngine.hpp"
+#include "magda/daw/engine/host/EngineHost.hpp"
 #include "magda/daw/extensions/Extension.hpp"
 #include "magda/daw/project/ProjectManager.hpp"
 #include "magda/daw/ui/panels/state/PanelState.hpp"
@@ -441,4 +445,138 @@ TEST_CASE("A new project opens as our starting song", "[disableton][song]") {
         CHECK(std::none_of(tracks.getTracks().begin(), tracks.getTracks().end(),
                            [](const auto& t) { return t.type == magda::TrackType::Media; }));
     }
+}
+
+namespace {
+
+juce::File rehearsalDirectory() {
+    auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                   .getChildFile("disableton_song_rehearsal");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    return dir;
+}
+
+void writeWav(const juce::File& file, const juce::AudioBuffer<float>& buffer, double rate) {
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+    auto writer = wav.createWriterFor(
+        stream,
+        juce::AudioFormatWriterOptions().withSampleRate(rate).withNumChannels(2).withBitsPerSample(
+            32));
+    writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+}
+
+juce::AudioBuffer<float> readWav(const juce::File& file) {
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr)
+        return {};
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels),
+                                    static_cast<int>(reader->lengthInSamples));
+    reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true);
+    return buffer;
+}
+
+/// Exports the first eight beats the way File > Export does, and reads the file back.
+juce::AudioBuffer<float> exportSong(const juce::File& destination) {
+    magda::OfflineRenderRequest request;
+    request.destination = destination;
+    request.bitDepth = 32;
+    request.sampleRate = 44100.0;
+    request.range = {{0.0}, {8.0}};
+    magda::daw::engine_host::EngineHost host;
+    auto session = host.createOfflineRenderSession(false);
+    auto task = session->createTask(request);
+    if (task == nullptr || !task->run().success)
+        return {};
+    return readWav(destination);
+}
+
+struct SongShape {
+    std::vector<juce::String> tracks;
+    std::vector<std::pair<juce::String, int>> clips;  // track name, note count
+    bool operator==(const SongShape&) const = default;
+};
+
+SongShape shapeOfSong() {
+    auto& tracks = magda::TrackManager::getInstance();
+    SongShape shape;
+    for (const auto& track : tracks.getTracks())
+        shape.tracks.push_back(track.name);
+    for (const auto& clip : magda::ClipManager::getInstance().getArrangementClips()) {
+        const auto* track = tracks.getTrack(clip.trackId);
+        shape.clips.emplace_back(track ? track->name : "?",
+                                 static_cast<int>(clip.midiNotes.size()));
+    }
+    return shape;
+}
+
+}  // namespace
+
+TEST_CASE("A song made in the starting song exports, and reopens the same", "[disableton][song]") {
+    using magda::ProjectManager;
+    auto& projects = ProjectManager::getInstance();
+    auto& tracks = magda::TrackManager::getInstance();
+    auto& clips = magda::ClipManager::getInstance();
+    const auto dir = rehearsalDirectory();
+
+    disableton::newProjectHook() = disableton::buildStartingSong;
+    REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
+    disableton::newProjectHook() = nullptr;
+    const auto named = [&](const juce::String& name) {
+        for (const auto& track : tracks.getTracks())
+            if (track.name == name)
+                return track.id;
+        return magda::INVALID_TRACK_ID;
+    };
+
+    // A bass line, a chord, and a drum loop at 100 bpm warped with Beats to the song's 120.
+    const auto bassClip = clips.createMidiClipBeats(named("Bass"), 0.0, 8.0);
+    for (int beat = 0; beat < 8; ++beat)
+        clips.addMidiNote(
+            bassClip,
+            {.noteNumber = 36 + (beat % 2) * 7, .startBeat = double(beat), .lengthBeats = 0.5});
+    const auto keysClip = clips.createMidiClipBeats(named("Keys"), 0.0, 8.0);
+    for (const int note : {60, 64, 67})
+        clips.addMidiNote(keysClip, {.noteNumber = note, .startBeat = 0.0, .lengthBeats = 4.0});
+    const auto loopFile = dir.getChildFile("loop100.wav");
+    const int spacing = 44100 * 60 / 100;
+    writeWav(loopFile, drumLoop(spacing * 8, spacing, 44100.0), 44100.0);
+    const auto drums =
+        clips.createAudioClipBeats(named("Audio"), 0.0, 8.0, loopFile.getFullPathName());
+    clips.setAutoTempo(drums, true, 100.0);
+    clips.setTimeStretchMode(drums, disableton::kBeatsStretchMode);
+    if (const auto* reverb = tracks.getTrack(named("A Reverb")))
+        tracks.setSendLevel(named("Keys"), reverb->auxBusIndex, 0.5f);
+
+    const auto before = exportSong(dir.getChildFile("before.wav"));
+    REQUIRE(before.getNumSamples() > 0);
+    CHECK(before.getRMSLevel(0, 0, before.getNumSamples()) > 0.01f);
+    const auto shape = shapeOfSong();
+
+    const auto songFile = dir.getChildFile("Rehearsal.mgd");
+    REQUIRE(projects.saveProjectAs(songFile));
+    const auto saved = projects.getCurrentProjectFile();
+    REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
+    REQUIRE(projects.loadProject(saved, nullptr, false));
+
+    CHECK(shapeOfSong() == shape);
+    const auto* reopened = clips.getClip(drums);
+    REQUIRE(reopened != nullptr);
+    REQUIRE_FALSE(reopened->events().empty());
+    CHECK(reopened->events().front().timeStretchMode == disableton::kBeatsStretchMode);
+
+    const auto after = exportSong(dir.getChildFile("after.wav"));
+    REQUIRE(after.getNumSamples() == before.getNumSamples());
+    float worst = 0.0f;
+    for (int channel = 0; channel < before.getNumChannels(); ++channel)
+        for (int i = 0; i < before.getNumSamples(); ++i)
+            worst = std::max(worst,
+                             std::abs(before.getSample(channel, i) - after.getSample(channel, i)));
+    INFO("largest difference between the two exports: " << worst);
+    CHECK(worst < 1.0e-4f);
+
+    REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
 }
