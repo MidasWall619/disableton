@@ -14,6 +14,7 @@ namespace {
 
 /// The FrameLayout Java put on the second display (JNI global ref), or null.
 jobject host = nullptr;
+JavaVM* javaVm = nullptr;
 
 /// Audio or MIDI onto the first selected track (a new track when none) at the edit cursor.
 void loadAtCursor(const juce::File& file) {
@@ -68,7 +69,9 @@ std::unique_ptr<BottomScreen>& screen() {
 void dropHost() {
     screen().reset();
     if (host != nullptr) {
-        juce::getEnv()->DeleteGlobalRef(host);
+        JNIEnv* env = nullptr;
+        if (javaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK)
+            env->DeleteGlobalRef(host);
         host = nullptr;
     }
 }
@@ -113,6 +116,7 @@ void toggleMixerAndBrowser() {
 }
 
 void setHost(JNIEnv* env, jobject newHost) {
+    env->GetJavaVM(&javaVm);
     dropHost();
     if (newHost != nullptr)
         host = env->NewGlobalRef(newHost);
