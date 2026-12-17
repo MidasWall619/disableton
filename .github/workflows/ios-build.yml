@@ -53,6 +53,10 @@ jobs:
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
       - name: Install build tools
+        timeout-minutes: 15
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: brew install ninja ccache
 
       # The Faust compiler turns the built-in devices' .dsp files into C++ during the build, so it
