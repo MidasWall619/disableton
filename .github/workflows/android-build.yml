@@ -34,6 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Before the submodules: JUCE's and Faust's sample projects carry Gradle wrapper jars that
+      # this step's wrapper check flags, and we never run them (approved by the user 2026-12-17).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
 
@@ -60,15 +71,6 @@ jobs:
           mkdir -p host-faust-bin && cp third_party/faust/build/bin/faust host-faust-bin/faust
           host-faust-bin/faust --version
           echo "MAGDA_FAUST_HOST_COMPILER=$PWD/host-faust-bin/faust" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
 
       - name: Restore compile cache
         uses: actions/cache@v4
