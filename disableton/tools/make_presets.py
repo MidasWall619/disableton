@@ -278,6 +278,20 @@ PRESETS = {
         "Vocal Grit": {"Drive": 0.4, "Tight": 300.0, "Tone": 7000.0, "Mix": 0.35},
         "Blown Speaker": {"Drive": 1.0, "Tight": 600.0, "Tone": 1800.0, "Shape": 2},
     },
+    ("Repeater", "magda_repeater"): {
+        # Interval: 0 1/4, 1 1/2, 2 1 Bar, 3 2 Bars, 4 4 Bars. Grid: 0 1/32, 1 1/16T, 2 1/16,
+        # 3 1/8T, 4 1/8, 6 1/4. Mode: 0 Mix, 1 Insert, 2 Gate. Offset and Gate in 16ths.
+        "Bar End Stutter": {"Interval": 2, "Offset": 12, "Grid": 2, "Gate": 4},
+        "Snare Roll": {"Interval": 3, "Offset": 28, "Grid": 0, "Gate": 4, "Decay": 0.1},
+        "Triplet Skip": {"Interval": 2, "Offset": 8, "Grid": 3, "Gate": 6},
+        "Random Glitch": {
+            "Interval": 0, "Offset": 0, "Grid": 2, "Gate": 2, "Chance": 0.25, "Variation": 0.6,
+        },
+        "Fading Echoes": {"Interval": 2, "Offset": 8, "Grid": 4, "Gate": 8, "Decay": 0.35, "Mode": 0},
+        "Half Bar Loop": {"Interval": 3, "Offset": 16, "Grid": 6, "Gate": 16},
+        "Gated Chops": {"Interval": 0, "Offset": 0, "Grid": 2, "Gate": 2, "Mode": 2},
+        "Build Up": {"Interval": 4, "Offset": 48, "Grid": 0, "Gate": 16, "Variation": 0.3},
+    },
 }
 
 

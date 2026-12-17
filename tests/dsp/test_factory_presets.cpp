@@ -23,6 +23,7 @@
 #include "devices/faust/effects/HybridReverb.hpp"
 #include "devices/faust/effects/KitBus.hpp"
 #include "devices/faust/effects/Overdrive.hpp"
+#include "devices/faust/effects/Repeater.hpp"
 #include "devices/faust/effects/Reverb.hpp"
 
 namespace {
@@ -44,6 +45,7 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::AutoPan::xmlTypeName, [] { return std::make_unique<faust::AutoPan>(); }},
             {faust::KitBus::xmlTypeName, [] { return std::make_unique<faust::KitBus>(); }},
             {faust::Overdrive::xmlTypeName, [] { return std::make_unique<faust::Overdrive>(); }},
+            {faust::Repeater::xmlTypeName, [] { return std::make_unique<faust::Repeater>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;

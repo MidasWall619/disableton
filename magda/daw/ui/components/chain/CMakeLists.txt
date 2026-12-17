@@ -72,6 +72,7 @@ target_sources(magda_daw_app PRIVATE
     compiled/CompiledEchoView.cpp  # DISABLETON
     compiled/CompiledAutoPanView.cpp  # DISABLETON
     compiled/CompiledDriveViews.cpp  # DISABLETON
+    compiled/CompiledRepeaterView.cpp  # DISABLETON
     compiled/CompiledClipperCurveView.cpp
     compiled/CompiledReverbCurveView.cpp
     compiled/CompiledEqCurveView.cpp
