@@ -5,7 +5,8 @@
 
 #include <algorithm>
 
-#if defined(__linux__)
+// DISABLETON: Android's kernel is Linux too, but it has no JACK, rtkit or D-Bus.
+#if defined(__linux__) && !defined(__ANDROID__)
 
     #include <dlfcn.h>
     #include <jack/jack.h>

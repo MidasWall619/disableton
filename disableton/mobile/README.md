@@ -20,7 +20,14 @@ What differs from the desktop build:
 
 ## Android
 
-Coming next: an `.apk` download link.
+`.github/workflows/android-build.yml` builds `Disableton.apk` for 64-bit ARM phones and tablets,
+kept at <https://github.com/MidasWall619/disableton/releases/download/android-latest/Disableton.apk>.
+Open that link on the phone and allow installing from the browser when asked.
+
+`android/` is a small Gradle project: JUCE's Java classes (from the JUCE submodule) plus the whole
+app as one native library, `libjuce_jni.so`, built by the repository's own `CMakeLists.txt`.
+JUCE's CMake support doesn't cover Android apps, so this stands in for the Projucer's exporter.
+The NDK has no libxml2, so Android builds one from source (top-level `CMakeLists.txt`).
 
 ## USB keyboard and MIDI
 

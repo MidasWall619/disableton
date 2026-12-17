@@ -1,0 +1,74 @@
+// Disableton for Android: JUCE's Java side plus the whole app as one native library,
+// libjuce_jni.so, built by the repository's own CMakeLists.txt. See disableton/mobile/README.md.
+plugins {
+    id 'com.android.application'
+}
+
+def repoRoot = file("../../../..")
+def juceModules = new File(repoRoot, "third_party/JUCE/modules")
+// The Faust compiler for the build machine; the phone's own cannot run here (MAGDA_FAUST_HOST_COMPILER).
+def hostFaust = System.getenv("MAGDA_FAUST_HOST_COMPILER") ?: ""
+
+android {
+    namespace = "com.disableton.app"
+    compileSdk = 35
+    ndkVersion = System.getenv("DISABLETON_NDK_VERSION") ?: "28.2.13676358"
+
+    defaultConfig {
+        applicationId = "com.disableton.Disableton"
+        // 26: AAudio, and the USB MIDI that JUCE reads through android.media.midi.
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int
+        versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_static",
+                          "-DANDROID_CPP_FEATURES=exceptions rtti",
+                          "-DANDROID_ARM_NEON=TRUE",
+                          "-DANDROID_WEAK_API_DEFS=ON",
+                          "-DMAGDA_BUILD_TESTS=OFF",
+                          "-DMAGDA_LOCAL_LLM=OFF",
+                          "-DMAGDA_HAVE_CLAP=OFF",
+                          "-DMAGDA_FAUST_BACKEND=interp",
+                          "-DMAGDA_FAUST_HOST_COMPILER=" + hostFaust
+                targets "magda_daw_app"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = new File(repoRoot, "CMakeLists.txt")
+        }
+    }
+
+    // A release build (optimised audio code) signed with the build machine's debug key, so it
+    // installs from a download without a store account.
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += [
+                new File(juceModules, "juce_core/native/javacore/init"),
+                new File(juceModules, "juce_core/native/javacore/app"),
+                new File(juceModules, "juce_gui_basics/native/javaopt/app"),
+            ]
+        }
+    }
+}

@@ -1,0 +1,150 @@
+# Builds Disableton for Android phones and tablets (64-bit ARM) as an installable Disableton.apk.
+#
+# The newest one is always at
+# https://github.com/<owner>/<repo>/releases/download/android-latest/Disableton.apk
+# Signed with a key kept in the Actions cache, so a new build installs over the last one; if that
+# cache ever expires, the next build needs the old app uninstalled first. See disableton/mobile/README.md.
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-3wlgpp]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 3G
+  MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build-android
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+
+      - name: Fetch submodules
+        run: |
+          for path in third_party/JUCE third_party/juce-llm third_party/faust \
+                      third_party/eurorack third_party/magda-sdk third_party/link \
+                      third_party/ara_sdk/ARA_API third_party/ara_sdk/ARA_Library; do
+            git submodule update --init --depth 1 "$path" || git submodule update --init "$path"
+          done
+          git -C third_party/faust submodule update --init --depth 1 libraries
+          git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+
+      # Turns the built-in devices' .dsp files into C++ during the build, so it runs on this machine.
+      - name: Build Linux Faust compiler
+        run: |
+          cmake -S third_party/faust/build -B host-faust -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DINCLUDE_STATIC=OFF -DINCLUDE_OSC=OFF -DINCLUDE_HTTP=OFF \
+            -DINCLUDE_EMCC=OFF -DINCLUDE_WASM_GLUE=OFF -DCPP_BACKEND=COMPILER
+          cmake --build host-faust --target faust -j "$(nproc)"
+          mkdir -p host-faust-bin && cp third_party/faust/build/bin/faust host-faust-bin/faust
+          host-faust-bin/faust --version
+          echo "MAGDA_FAUST_HOST_COMPILER=$PWD/host-faust-bin/faust" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Restore compile cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-android-arm64-${{ github.sha }}
+          restore-keys: ccache-android-arm64-
+
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      # The newest installed NDK, and the system CMake (the SDK's own is older than the 3.24 we need).
+      - name: Point Gradle at the SDK, NDK and CMake
+        run: |
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "DISABLETON_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
+          CMAKE_BIN="$(command -v cmake)"
+          cmake --version | head -1
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "cmake.dir=$(dirname "$(dirname "$CMAKE_BIN")")"
+          } > disableton/mobile/android/local.properties
+          ln -sf "$(command -v ninja)" "$(dirname "$CMAKE_BIN")/ninja" 2>/dev/null || sudo ln -sf "$(command -v ninja)" "$(dirname "$CMAKE_BIN")/ninja" || true
+          cat disableton/mobile/android/local.properties
+          echo "NDK: $NDK_DIR"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          ccache -z
+          gradle -p disableton/mobile/android assembleRelease --stacktrace --no-daemon 2>&1 | tee build-android.log || {
+            echo "::group::Errors"
+            grep -E "error:|fatal error|undefined reference|ld.lld: error|CMake Error" build-android.log | sort -u | head -300
+            echo "::endgroup::"
+            exit 1
+          }
+          ccache -s
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-log
+          path: build-android.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Collect Disableton.apk
+        run: |
+          APK="$(find disableton/mobile/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          test -n "$APK" || { echo "No APK found"; exit 1; }
+          cp "$APK" Disableton.apk
+          ls -lh Disableton.apk
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-android
+          path: Disableton.apk
+          retention-days: 30
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Android test build (64-bit phones and tablets), made $(date -u '+%b %d, %Y %H:%M UTC') from ${GITHUB_SHA:0:8}.
+
+          Open this page on the phone, tap Disableton.apk, then allow installing from your browser when asked."
+          if gh release view android-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload android-latest Disableton.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit android-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create android-latest Disableton.apk --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Disableton for Android (test build)" \
+              --notes "$NOTES" --prerelease
+          fi

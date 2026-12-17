@@ -519,6 +519,11 @@ target_sources(magda_daw_app PRIVATE
     magda_daw_main.cpp
 )
 
+# DISABLETON: JUCE's Java side loads the Android app as libjuce_jni.so.
+if(ANDROID)
+    set_target_properties(magda_daw_app PROPERTIES OUTPUT_NAME juce_jni)
+endif()
+
 # Bundle the .mgd document icon into the app's Resources so Finder shows it for
 # project files (referenced by CFBundleTypeIconFile in the plist above).
 if(APPLE)

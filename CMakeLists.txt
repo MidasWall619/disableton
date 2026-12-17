@@ -160,10 +160,26 @@ option(MAGDA_HAVE_CLAP "Enable CLAP audio/text encoders via ONNX Runtime" ${_mag
 
 # Find packages
 find_package(Threads REQUIRED)
-find_package(LibXml2 REQUIRED)
+if(NOT ANDROID)
+    find_package(LibXml2 REQUIRED)
+endif()
 
 # Include FetchContent for dependency management
 include(FetchContent)
+
+# DISABLETON: the Android NDK has no libxml2, so Android builds a small one from source.
+if(ANDROID)
+    set(BUILD_SHARED_LIBS OFF)
+    foreach(_xml_off ICONV LZMA ZLIB PYTHON PROGRAMS TESTS HTTP ICU)
+        set(LIBXML2_WITH_${_xml_off} OFF CACHE BOOL "" FORCE)
+    endforeach()
+    FetchContent_Declare(libxml2
+        GIT_REPOSITORY https://github.com/GNOME/libxml2.git
+        GIT_TAG v2.13.5
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(libxml2)
+    unset(BUILD_SHARED_LIBS)
+endif()
 
 # Set policies for compatibility
 if (POLICY CMP0135)

@@ -4,6 +4,11 @@
 #include "CoreAudioRate.hpp"
 
 #if defined(__APPLE__)
+    #include <TargetConditionals.h>
+#endif
+
+// DISABLETON: CoreAudio's device properties are macOS-only; iOS takes the fallback below.
+#if defined(__APPLE__) && TARGET_OS_OSX
 
     #include <CoreAudio/CoreAudio.h>
 
