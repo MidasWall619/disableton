@@ -56,7 +56,7 @@ app code.
 | `magda/daw/ui/components/chain/compiled/CompiledFilterCurveView.cpp` | Filter knob pages (Filter, Slope, LFO, Speed, Env, Key); the curve follows the LFO |
 | `tests/dsp/test_filter_modulation.cpp`, `tests/CMakeLists.txt` | Tests for the Filter's modulation |
 | `magda/devices/faust/effects/BusCompressor.hpp`, `.cpp` | Our Bus Compressor (stepped ratio and times, Auto release, Range, soft clip, sidechain) |
-| `magda/devices/CMakeLists.txt`, `PortableModule.cpp` | Build and list the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo |
+| `magda/devices/CMakeLists.txt`, `PortableModule.cpp` | Build and list the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the Auto Pan |
 | `magda/daw/audio/plugins/compiled/MagdaBusCompressorCompiledPlugin.*`, `CompiledPluginRegistry.cpp`, `magda/daw/audio/CMakeLists.txt` | The Bus Compressor in the app's browser (Dynamics) |
 | `magda/daw/ui/components/chain/compiled/CompiledBusCompressorView.*`, `CompiledPluginPresentation.cpp`, `chain/CMakeLists.txt` | Its gain-reduction meter and knob pages |
 | `tests/dsp/test_bus_compressor.cpp` | Tests for the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls |
@@ -72,8 +72,11 @@ app code.
 | `magda/devices/midi/MidiTools.hpp`, `.cpp` (new), `magda/devices/CMakeLists.txt` | Our MIDI tools: Transpose, Scale, Velocity, Note Length, Random |
 | `magda/daw/audio/plugins/MidiToolPlugins.hpp` (new), `BaseDevicePack.cpp`, `magda/daw/audio/CMakeLists.txt` | The MIDI tools in the browser (MIDI) |
 | `tests/dsp/test_midi_tools.cpp` | Tests for the MIDI tools |
+| `magda/devices/faust/effects/AutoPan.hpp`, `.cpp` | Our Auto Pan: pan or tremolo, free or synced LFO locked to the song, Phase, Offset, Smooth |
+| `MagdaAutoPanCompiledPlugin.*`, `CompiledAutoPanView.*` (beside the Bus Compressor's) | The Auto Pan in the browser (Modulation), its level curves and knob pages |
+| `tests/dsp/test_auto_pan.cpp` | Tests for the Auto Pan |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |

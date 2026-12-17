@@ -237,6 +237,20 @@ PRESETS = {
         "Bright Sixteenths": {"Sync": 1, "Division": 2, "Feedback": 0.3, "Tone": 0.5, "Mix": 0.25},
         "Cross Bounce": {"Sync": 1, "Division": 5, "Feedback": 0.5, "Cross": 0.8, "Mix": 0.3},
     },
+    ("Auto Pan", "magda_auto_pan"): {
+        # Mode: 0 Pan, 1 Tremolo. Sync: 0 Hz, 1 Sync. Division: 2 1/16, 5 1/8, 4 1/8T, 8 1/4,
+        # 10 1/2, 11 1 Bar, 12 2 Bars. Shape: 0 Sine, 1 Triangle, 4 Square, 5 Random.
+        "Gentle Sway": {"Amount": 0.4, "Division": 11, "Shape": 0},
+        "Quarter Pan": {"Amount": 0.8, "Division": 8},
+        "Slow Drift": {"Amount": 0.6, "Division": 12, "Shape": 1},
+        "Hard Ping": {"Amount": 1.0, "Division": 5, "Shape": 4, "Smooth": 0.15},
+        "Random Scatter": {"Amount": 0.7, "Division": 2, "Shape": 5, "Smooth": 0.4},
+        "Classic Tremolo": {"Mode": 1, "Sync": 0, "Rate": 5.0, "Amount": 0.6},
+        "Chop Eighths": {"Mode": 1, "Division": 5, "Shape": 4, "Amount": 1.0, "Smooth": 0.1},
+        "Triplet Stutter": {"Mode": 1, "Division": 4, "Shape": 4, "Amount": 1.0, "Smooth": 0.05},
+        "Pump": {"Mode": 1, "Division": 8, "Shape": 2, "Amount": 0.8, "Offset": 0.0},
+        "Fast Shimmer": {"Mode": 0, "Sync": 0, "Rate": 9.0, "Amount": 0.35, "Phase": 90.0},
+    },
 }
 
 

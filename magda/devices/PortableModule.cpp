@@ -6,6 +6,7 @@
 
 #include <magda/sdk/abi/DeviceModule.hpp>
 
+#include "devices/faust/effects/AutoPan.hpp"  // DISABLETON
 #include "devices/faust/effects/Bitcrusher.hpp"
 #include "devices/faust/effects/BusCompressor.hpp"  // DISABLETON
 #include "devices/faust/effects/Chorus.hpp"
@@ -50,6 +51,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::BusCompressor>(),  // DISABLETON
     device<faust::HybridReverb>(),   // DISABLETON
     device<faust::Echo>(),           // DISABLETON
+    device<faust::AutoPan>(),        // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

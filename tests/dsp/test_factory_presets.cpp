@@ -17,6 +17,7 @@
 #include "devices/faust/effects/Bitcrusher.hpp"
 #include "devices/faust/effects/BusCompressor.hpp"
 #include "devices/faust/effects/Compressor.hpp"
+#include "devices/faust/effects/AutoPan.hpp"
 #include "devices/faust/effects/Delay.hpp"
 #include "devices/faust/effects/Echo.hpp"
 #include "devices/faust/effects/HybridReverb.hpp"
@@ -38,6 +39,7 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::Bitcrusher::xmlTypeName, [] { return std::make_unique<faust::Bitcrusher>(); }},
             {faust::Echo::xmlTypeName, [] { return std::make_unique<faust::Echo>(); }},
             {faust::Delay::xmlTypeName, [] { return std::make_unique<faust::Delay>(); }},
+            {faust::AutoPan::xmlTypeName, [] { return std::make_unique<faust::AutoPan>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;
