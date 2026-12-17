@@ -42,6 +42,7 @@ add_library(magda_portable_devices STATIC
     faust/effects/Utility.cpp
     keys/Keys.cpp
     keys/KeysModel.cpp
+    midi/MidiTools.cpp  # DISABLETON
     spectral/SpectralFx.cpp
     spectral/Stft.cpp
     tone/ToneGenerator.cpp)

@@ -64,8 +64,11 @@ app code.
 | `magda/devices/faust/effects/Echo.hpp`, `.cpp` | Our Echo: free or synced times per side, Link, Ping Pong, a tape loop with Low/High Cut, Drive, Wobble, Ducking, Freeze |
 | `MagdaEchoCompiledPlugin.*`, `CompiledEchoView.*` (beside the Bus Compressor's) | The Echo in the browser (Delay), its repeats picture and knob pages |
 | `tests/dsp/test_echo.cpp` | Tests for the Echo |
+| `magda/devices/midi/MidiTools.hpp`, `.cpp` (new), `magda/devices/CMakeLists.txt` | Our MIDI tools: Transpose, Scale, Velocity, Note Length, Random |
+| `magda/daw/audio/plugins/MidiToolPlugins.hpp` (new), `BaseDevicePack.cpp`, `magda/daw/audio/CMakeLists.txt` | The MIDI tools in the browser (MIDI) |
+| `tests/dsp/test_midi_tools.cpp` | Tests for the MIDI tools |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |

@@ -19,6 +19,7 @@
 #include "plugins/MagdaSamplerPlugin.hpp"
 #include "plugins/MidiChordEnginePlugin.hpp"
 #include "plugins/MidiStrumPlugin.hpp"
+#include "plugins/MidiToolPlugins.hpp"  // DISABLETON
 #include "plugins/OscilloscopePlugin.hpp"
 #include "plugins/PolyStepSequencerPlugin.hpp"
 #include "plugins/SidechainPlugin.hpp"
@@ -82,6 +83,8 @@ constexpr const char* kDrumGridTags[] = {"drum-grid"};
 constexpr const char* kChordEngineTags[] = {"chord-engine"};
 constexpr const char* kArpeggiatorTags[] = {"arpeggiator", "midi-generator"};
 constexpr const char* kStrumTags[] = {"strum"};
+// DISABLETON
+constexpr const char* kMidiToolTags[] = {"midi-tool"};
 // "expandable-faceplate": the slot offers to lend the faceplate to the arrangement's area.
 constexpr const char* kSamplerTags[] = {"expandable-faceplate"};
 constexpr const char* kStepSequencerTags[] = {"step-sequencer", "midi-generator",
@@ -219,6 +222,40 @@ void registerNativeDevices(InternalPluginRegistry& registry) {
                    .tags = kStrumTags,
                    .tagCount = static_cast<int>(std::size(kStrumTags)),
                    .createDevice = createDevice<MidiStrumPlugin>});
+    // DISABLETON: our MIDI tools.
+    const auto addMidiTool =
+        [&](const char* pluginId, const char* name, const char* description,
+            std::unique_ptr<MagdaDevice> (*create)(const DevicePluginCreationContext&)) {
+            add(registry, {.pluginId = pluginId,
+                           .displayName = name,
+                           .browserCategory = "MIDI",
+                           .description = description,
+                           .createMode = InternalPluginCreateMode::FreshValueTree,
+                           .showInBrowser = true,
+                           .tags = kMidiToolTags,
+                           .tagCount = static_cast<int>(std::size(kMidiToolTags)),
+                           .createDevice = create});
+        };
+    addMidiTool(TransposePlugin::xmlTypeName, "Transpose",
+                "Moves notes up or down by semitones; Lowest and Highest pick which keys it "
+                "touches, and Outside blocks or passes the rest.",
+                createDevice<TransposePlugin>);
+    addMidiTool(ScalePlugin::xmlTypeName, "Scale",
+                "Puts every note on a scale: pick the Root and Scale, how notes off it Snap, and "
+                "walk the result up or down by Degrees of the scale.",
+                createDevice<ScalePlugin>);
+    addMidiTool(VelocityPlugin::xmlTypeName, "Velocity",
+                "Reshapes how hard notes play: an input window, a Curve, an output range and "
+                "Random spread. Fixed plays every note at Out High.",
+                createDevice<VelocityPlugin>);
+    addMidiTool(NoteLengthPlugin::xmlTypeName, "Note Length",
+                "Gives every note one length, in ms or synced to the tempo, scaled by Gate. "
+                "Trigger on Release plays the note when the key comes up.",
+                createDevice<NoteLengthPlugin>);
+    addMidiTool(RandomPlugin::xmlTypeName, "Random",
+                "Now and then moves a note: Chance of a move, by up to Choices times Step "
+                "semitones in the chosen Direction. Skip drops notes at random.",
+                createDevice<RandomPlugin>);
     add(registry,
         {.pluginId = StepSequencerPlugin::xmlTypeName,
          .displayName = "Step Sequencer",

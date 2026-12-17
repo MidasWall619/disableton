@@ -365,6 +365,7 @@ set(_magda_neutral_base_device_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/MidiStrumPlugin.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/OscilloscopePlugin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/KeysPlugin.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/plugins/MidiToolPlugins.hpp"  # DISABLETON
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/OscilloscopePlugin.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/PolyStepSequencerPlugin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/PolyStepSequencerPlugin.hpp"
