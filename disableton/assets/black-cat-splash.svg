@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1040" viewBox="0 0 1000 1040" role="img" aria-labelledby="title desc">
+<title id="title">Disableton's black cat</title>
+<desc id="desc">A sitting black cat with yellow eyes and a hexagon tag on its collar.</desc>
+<g id="illustration">
+<g id="silhouette" fill="#17111F">
+<path d="M310,330 A190,165 0 1,0 690,330 A190,165 0 1,0 310,330 Z"/>
+<path d="M322,268 L332,108 Q338,78 362,96 L462,180 Z"/>
+<path d="M678,268 L668,108 Q662,78 638,96 L538,180 Z"/>
+<path d="M372,430 C300,520 262,700 280,860 C292,960 362,1000 500,1000 C638,1000 708,960 720,860 C738,700 700,520 628,430 Z"/>
+<path d="M370,990 A62,34 0 1,0 494,990 A62,34 0 1,0 370,990 Z"/>
+<path d="M506,990 A62,34 0 1,0 630,990 A62,34 0 1,0 506,990 Z"/>
+<path d="M700,945 C825,965 905,900 905,800 C905,720 865,676 836,638 C820,616 790,632 802,656 C832,702 858,742 858,800 C858,870 802,906 704,896 Z"/>
+</g>
+<g id="ears-inner" fill="#2A1D3B">
+<path d="M350,240 L356,132 L430,192 Z"/>
+<path d="M650,240 L644,132 L570,192 Z"/>
+</g>
+<path id="nose" fill="#3A2A4F" d="M482,388 L518,388 L500,410 Z"/>
+<path id="collar" fill="none" stroke="#7A4CC2" stroke-width="18" stroke-linecap="round" d="M382,448 Q500,500 618,448"/>
+<path id="hex-tag" fill="#F2C94C" d="M500,478 L526,493 L526,523 L500,538 L474,523 L474,493 Z"/>
+<g id="headphone-accent" fill="#F2C94C" fill-rule="evenodd">
+<path d="M366,330 Q430,272 494,330 Q430,388 366,330 Z M430,294 Q443,330 430,366 Q417,330 430,294 Z"/>
+<path d="M506,330 Q570,272 634,330 Q570,388 506,330 Z M570,294 Q583,330 570,366 Q557,330 570,294 Z"/>
+</g>
+</g>
+</svg>

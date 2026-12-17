@@ -1823,7 +1823,11 @@ class Config {
     int totalPluginCount = 0;
 
     // Auto-detect new plugins on startup (off by default)
+#if DISABLETON  // New plug-ins show up by themselves (disableton/include/disableton/Layout.hpp)
+    bool scanPluginsOnStartup = disableton::kScanPluginsOnStartup;
+#else
     bool scanPluginsOnStartup = false;
+#endif
 
     // Load AI model on startup (off by default)
     bool loadModelOnStartup = false;

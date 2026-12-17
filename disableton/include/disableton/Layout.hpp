@@ -17,8 +17,11 @@ inline constexpr bool kTrackHeadersOnRight = true;
 inline constexpr bool kBrowserOnLeft = true;
 inline constexpr bool kInspectorStartsCollapsed = true;
 
+/// Each launch checks for newly installed plug-ins, including those in Live's custom folders.
+inline constexpr bool kScanPluginsOnStartup = true;
+
 /// Bumped when the layout above changes, so settings saved by an older Disableton take it up once.
 /// Afterwards the person's own changes are kept.
-inline constexpr int kLayoutVersion = 1;
+inline constexpr int kLayoutVersion = 2;
 
 }  // namespace disableton
