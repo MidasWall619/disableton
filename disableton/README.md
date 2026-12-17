@@ -106,6 +106,7 @@ app code.
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
 | `magda/daw/ui/themes/UserTheme.cpp`, `magda/daw/CMakeLists.txt` | The Wasp theme and black cat are built in |
 | `magda/daw/core/Config.cpp` (also) | Adds Live's custom plug-in folders; scans for new plug-ins on launch |
+| `magda/daw/engine/plugin_scanner_main.cpp`, `magda/daw/CMakeLists.txt` (also) | The plug-in scanner stays out of the Dock (`packaging/scanner-Info.plist`) |
 | `magda/daw/ui/dialogs/Mascot.cpp` | The black cat in place of MAGDA Lisa |
 | `magda/daw/ui/panels/TransportPanel.cpp`, `content/TrackChainContent.cpp` | Honeycomb background |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
