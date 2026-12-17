@@ -628,6 +628,7 @@ TEST_CASE("Game controller: buttons play drum notes, R3 and the D-pad stay free"
     CHECK(noteFor(A) == 36);
     CHECK(noteFor(B) == 38);
     CHECK_FALSE(noteFor(107).has_value());  // R3
+    CHECK_FALSE(noteFor(R1).has_value());   // a CC, not a drum
     CHECK_FALSE(noteFor(19).has_value());   // D-pad up
 }
 

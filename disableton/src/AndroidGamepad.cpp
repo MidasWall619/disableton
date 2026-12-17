@@ -20,10 +20,14 @@ extern "C" {
 /// True when the button plays a note, so Java keeps it from the rest of the app.
 JNIEXPORT jboolean JNICALL Java_com_disableton_app_GamepadActivity_gamepadButton(
     JNIEnv*, jclass, jint keyCode, jboolean down) {
-    const auto note = disableton::gamepad::noteFor(keyCode);
+    using namespace disableton::gamepad;
+    if (keyCode == R1) {
+        push(juce::MidiMessage::controllerEvent(kChannel, kR1Cc, down ? 127 : 0));
+        return JNI_TRUE;
+    }
+    const auto note = noteFor(keyCode);
     if (!note)
         return JNI_FALSE;
-    using namespace disableton::gamepad;
     push(down ? juce::MidiMessage::noteOn(kChannel, *note, kVelocity)
               : juce::MidiMessage::noteOff(kChannel, *note));
     return JNI_TRUE;

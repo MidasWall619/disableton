@@ -12,7 +12,8 @@
  * @brief Turns a game controller (the AYN Thor's built-in one) into MIDI.
  *
  * Face, shoulder and left-stick buttons play General MIDI drum notes, so a Drum Rack answers at
- * once. R3 is kept for switching the bottom screen between mixer and browser.
+ * once. R1 sends CC 20 (127 held, 0 released) for MIDI Learn. R3 is kept for switching the
+ * bottom screen between mixer and browser.
  * The left stick is a synth joystick: sideways bends pitch, up adds modulation (CC 1), down CC 2.
  * The right stick and the analog triggers send CCs, free for MIDI Learn. The D-pad, Start and
  * Select stay ordinary keys.
@@ -32,7 +33,6 @@ inline std::optional<int> noteFor(int keyCode) {
         case X: return 42;   // closed hi-hat
         case Y: return 46;   // open hi-hat
         case L1: return 39;  // clap
-        case R1: return 49;  // crash
         case L2: return 45;  // low tom
         case R2: return 50;  // high tom
         case L3: return 37;  // rim
@@ -47,7 +47,7 @@ inline constexpr int kChannel = 1;
 inline constexpr juce::uint8 kVelocity = 100;
 inline constexpr float kDeadZone = 0.08f;
 inline constexpr int kModCc = 1, kJoyDownCc = 2, kRightXCc = 16, kRightYCc = 17,
-                     kLeftTriggerCc = 18, kRightTriggerCc = 19;
+                     kLeftTriggerCc = 18, kRightTriggerCc = 19, kR1Cc = 20;
 
 inline float withoutDeadZone(float v) {
     const auto magnitude = std::abs(v);
