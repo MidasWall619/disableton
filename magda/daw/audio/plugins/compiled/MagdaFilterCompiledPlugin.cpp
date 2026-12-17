@@ -8,8 +8,24 @@
 namespace magda::daw::audio::compiled {
 
 constexpr AliasSpec kAliases[] = {
-    {"cutoff", 0, "Cutoff"}, {"resonance", 1, "Resonance"}, {"drive", 2, "Drive"},
-    {"engine", 3, "Engine"}, {"mode", 4, "Mode"},           {"limit", 5, "Limit"},
+    {"cutoff", 0, "Cutoff"},
+    {"resonance", 1, "Resonance"},
+    {"drive", 2, "Drive"},
+    {"engine", 3, "Engine"},
+    {"mode", 4, "Mode"},
+    {"limit", 5, "Limit"},
+    // DISABLETON: slope, mix and the built-in LFO and envelope follower.
+    {"mix", 6, "Mix"},
+    {"poles", 7, "Poles"},
+    {"lfo_amount", 8, "LFO Amount"},
+    {"lfo_rate", 9, "LFO Rate"},
+    {"lfo_sync", 10, "LFO Sync"},
+    {"lfo_division", 11, "LFO Division"},
+    {"lfo_shape", 12, "LFO Shape"},
+    {"env_amount", 13, "Env Amount"},
+    {"env_attack", 14, "Env Attack"},
+    {"env_release", 15, "Env Release"},
+    {"env_source", 16, "Env Source"},
 };
 
 // Tracktion's retired Lowpass loads here; see core/LegacyDeviceAliases.hpp.
@@ -28,6 +44,8 @@ const CompiledPluginSpec& getMagdaFilterSpec() {
             "<b>Oberheim</b>: SEM-style LP/BP/HP/Notch with broad musical sweeps.\n"
             "<b>Sallen-Key</b>: smooth 2nd-order LP/BP/HP response.\n"
             "<b>Diode</b>: resonant 4-pole diode ladder with input drive.\n"
+            "<b>LFO</b> wobbles the cutoff, free in Hz or locked to the song; "
+            "<b>Env</b> opens or closes it with the level of the input or of a sidechain.\n"
             "<warning>Warning: high resonance can create very loud peaks or "
             "self-oscillation. "
             "Keep monitoring levels conservative to protect speakers and ears.</warning>",

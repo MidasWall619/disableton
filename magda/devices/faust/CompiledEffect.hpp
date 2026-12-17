@@ -179,6 +179,11 @@ class CompiledEffect : public sdk::Device {
     virtual sdk::SidechainPort sidechainPort() const {
         return {};
     }
+    /// DISABLETON: false for a device that reads the key itself (the Filter's envelope follower),
+    /// so the base does not feed it to the dsp in place of the device's own inputs.
+    virtual bool dspReadsSidechain() const {
+        return true;
+    }
     /// True for a device with a tail the host must keep pumping once input stops.
     virtual bool producesAudioWithoutInput() const {
         return false;

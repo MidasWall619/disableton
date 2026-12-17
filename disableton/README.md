@@ -44,6 +44,11 @@ app code.
 | `magda/daw/ui/panels/FooterBar.cpp` | No Local LLM / Sample Analyzer status icons |
 | `magda/daw/project/ProjectManager.cpp` | A new project runs our starting-song hook |
 | `tests/ui/test_panel_tab_persistence.cpp` | Those tests still drive MAGDA's layout with its AI chat tab |
+| `magda/devices/faust/effects/Filter.hpp`, `Filter.cpp` | Filter: LFO (free or synced, six shapes), envelope follower, sidechain key, slopes named in dB |
+| `magda/devices/faust/CompiledEffect.hpp`, `.cpp` | `dspReadsSidechain()`: a device can read its key itself |
+| `magda/daw/audio/plugins/compiled/MagdaFilterCompiledPlugin.cpp` | Names for the Filter's new controls |
+| `magda/daw/ui/components/chain/compiled/CompiledFilterCurveView.cpp` | Filter knob pages (Filter, Slope, LFO, Speed, Env, Key); the curve follows the LFO |
+| `tests/dsp/test_filter_modulation.cpp`, `tests/CMakeLists.txt` | Tests for the Filter's modulation |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
 

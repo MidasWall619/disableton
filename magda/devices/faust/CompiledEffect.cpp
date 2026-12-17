@@ -579,7 +579,8 @@ void CompiledEffect::computeEngine(int engineIndex, sdk::ProcessContext& context
 
     // The key occupies the dsp inputs after the device's own (#2329).
     const auto port = sidechainPort();
-    const int keyInputs = port.takesAudio() ? std::min(port.channels, numInputs) : 0;
+    const int keyInputs =
+        port.takesAudio() && dspReadsSidechain() ? std::min(port.channels, numInputs) : 0;
     const int ownInputs = numInputs - keyInputs;
 
     // Faust forbids aliasing input and output. Channels the host lacks read as silence.

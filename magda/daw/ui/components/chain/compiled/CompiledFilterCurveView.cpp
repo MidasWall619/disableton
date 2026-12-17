@@ -213,7 +213,11 @@ void CompiledFilterCurveView::updateTargetValues() {
     const int mode = static_cast<int>(std::round(
         valueForSlot(deviceSnapshot_, Filter::kModeSlot, static_cast<float>(modeIndex_))));
 
-    targetCutoffHz_ = juce::jlimit(kMinCutoffHz, kMaxFreq, cutoff);
+    // DISABLETON: the curve follows the built-in LFO and envelope while they move the cutoff.
+    const float internallyModulated =
+        compiledPlugin_ != nullptr ? compiledPlugin_->modulatedCutoffHz() : std::nanf("");
+    targetCutoffHz_ = juce::jlimit(
+        kMinCutoffHz, kMaxFreq, std::isfinite(internallyModulated) ? internallyModulated : cutoff);
     targetResonance_ = juce::jlimit(0.0f, 1.0f, resonance);
     targetDrive_ = juce::jlimit(0.0f, 1.0f, drive);
     targetModeIndex_ = mode;
@@ -570,12 +574,59 @@ void CompiledFilterCurveView::mouseWheelMove(const juce::MouseEvent& e,
     repaint();
 }
 
+namespace {
+
+bool filterParameterEnabled(const magda::DeviceInfo& device, int slot) {
+    using Filter = magda::daw::audio::compiled::MagdaFilterCompiledPlugin;
+    const bool synced = valueForSlot(device, Filter::kLfoSyncSlot, 0.0f) >= 0.5f;
+    switch (slot) {
+        case Filter::kLfoRateSlot:
+            return !synced;
+        case Filter::kLfoDivisionSlot:
+            return synced;
+        case Filter::kPolesSlot:
+            return valueForSlot(device, Filter::kEngineSlot, 0.0f) < 0.5f;
+        default:
+            return true;
+    }
+}
+
+}  // namespace
+
 const CompiledPresentationSpec& getMagdaFilterPresentation() {
     using Filter = magda::daw::audio::compiled::MagdaFilterCompiledPlugin;
     // Cutoff and resonance keep knobs beside the handle, where modulation links them;
     // mode and engine sit on top of the faceplate.
-    static constexpr int kKnobSlots[] = {Filter::kCutoffSlot, Filter::kResonanceSlot,
-                                         Filter::kDriveSlot, Filter::kLimitSlot};
+    // DISABLETON: pages for the filter, its LFO and its envelope follower. Rate and Division
+    // take turns with Sync, and only the SVF has a Slope.
+    static constexpr int kKnobSlots[] = {
+        Filter::kCutoffSlot,
+        Filter::kResonanceSlot,
+        Filter::kDriveSlot,  //
+        Filter::kPolesSlot,
+        Filter::kLimitSlot,
+        -1,  //
+        Filter::kLfoAmountSlot,
+        Filter::kLfoShapeSlot,
+        Filter::kLfoSyncSlot,  //
+        Filter::kLfoRateSlot,
+        Filter::kLfoDivisionSlot,
+        -1,  //
+        Filter::kEnvAmountSlot,
+        Filter::kEnvAttackSlot,
+        Filter::kEnvReleaseSlot,  //
+        Filter::kEnvSourceSlot,
+        -1,
+        -1,
+    };
+    static constexpr const char* kKnobPages[] = {"Filter", "Slope", "LFO", "Speed", "Env", "Key"};
+    static constexpr std::pair<int, const char*> kKnobLabels[] = {
+        {Filter::kPolesSlot, "Slope"},        {Filter::kLfoAmountSlot, "Amount"},
+        {Filter::kLfoRateSlot, "Rate"},       {Filter::kLfoShapeSlot, "Shape"},
+        {Filter::kLfoSyncSlot, "Sync"},       {Filter::kLfoDivisionSlot, "Division"},
+        {Filter::kEnvAmountSlot, "Amount"},   {Filter::kEnvAttackSlot, "Attack"},
+        {Filter::kEnvReleaseSlot, "Release"}, {Filter::kEnvSourceSlot, "Source"},
+    };
     static constexpr int kFaceplateSlots[] = {Filter::kModeSlot, Filter::kEngineSlot};
     static const CompiledPresentationSpec kSpec{
         .pluginId = magda::daw::audio::compiled::MagdaFilterCompiledPlugin::xmlTypeName,
@@ -584,7 +635,11 @@ const CompiledPresentationSpec& getMagdaFilterPresentation() {
         .createPanel = [](juce::String pluginId) -> std::unique_ptr<CompiledDevicePanel> {
             return std::make_unique<CompiledFilterCurveView>(pluginId);
         },
+        .isParameterEnabled = filterParameterEnabled,
         .knobSlots = kKnobSlots,
+        .knobLabels = kKnobLabels,
+        .knobColumns = 3,
+        .knobPageNames = kKnobPages,
         .faceplateWidth = 460,
         .faceplateSlots = kFaceplateSlots,
         .mixSlot = Filter::kMixSlot,

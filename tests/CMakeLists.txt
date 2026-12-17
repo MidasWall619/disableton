@@ -735,6 +735,8 @@ set(TEST_SOURCES
     list(APPEND TEST_SOURCES dsp/test_faust_instrument_tempo.cpp)
     list(APPEND TEST_SOURCES dsp/test_faust_sidechain.cpp)
     list(APPEND TEST_SOURCES dsp/test_filter_spectrum_taps.cpp)
+    # DISABLETON: the Filter's LFO, envelope follower and sidechain key
+    list(APPEND TEST_SOURCES dsp/test_filter_modulation.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)
