@@ -57,8 +57,13 @@ Mascot::Layer::Layer(std::function<void(juce::Graphics&)> paintLayer, bool still
 Mascot::Mascot() {
     setInterceptsMouseClicks(false, false);
 
+#if DISABLETON  // Our black cat; its eyes pulse where her headphone ring did
+    auto svg = juce::XmlDocument::parse(juce::String::fromUTF8(
+        BinaryData::blackcatsplash_svg, BinaryData::blackcatsplash_svgSize));
+#else
     auto svg = juce::XmlDocument::parse(juce::String::fromUTF8(
         BinaryData::magdalisasplash_svg, BinaryData::magdalisasplash_svgSize));
+#endif
     auto* silhouette = svg != nullptr ? findById(*svg, "silhouette") : nullptr;
     auto* ring = svg != nullptr ? findById(*svg, "headphone-accent") : nullptr;
     if (silhouette == nullptr || ring == nullptr)

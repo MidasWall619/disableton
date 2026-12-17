@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "disableton/AbletonPlugins.hpp"
 #include "disableton/Automation.hpp"
 #include "disableton/BeatsStretcher.hpp"
 #include "disableton/Disableton.hpp"
@@ -579,4 +580,42 @@ TEST_CASE("A song made in the starting song exports, and reopens the same", "[di
     CHECK(worst < 1.0e-4f);
 
     REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
+}
+
+namespace {
+juce::MemoryBlock utf16Prefs(std::initializer_list<const char*> strings, bool oddOffset) {
+    juce::MemoryBlock block;
+    const unsigned char junk[] = {0x01, 0x00, 0x00, 0x00, 0x07};
+    block.append(junk, oddOffset ? 5 : 4);
+    for (const char* text : strings) {
+        for (const char* c = text; *c != 0; ++c) {
+            const unsigned char pair[] = {static_cast<unsigned char>(*c), 0};
+            block.append(pair, 2);
+        }
+        block.append(junk, 4);
+    }
+    return block;
+}
+}  // namespace
+
+TEST_CASE("Live's custom plug-in folders are read from its preferences", "[disableton]") {
+    for (bool odd : {false, true}) {
+        const auto paths = disableton::pathsInAbletonPreferences(
+            utf16Prefs({"/Users/me/Plugins/VST3", "ShowBrowser", "C:\\VST3 Plugins"}, odd));
+        CHECK(paths.contains("/Users/me/Plugins/VST3"));
+        CHECK(paths.contains("C:\\VST3 Plugins"));
+        CHECK_FALSE(paths.contains("ShowBrowser"));
+    }
+}
+
+TEST_CASE("Only folders holding VST3s or Audio Units are added", "[disableton]") {
+    const auto root = juce::File::createTempFile("disableton-plugins");
+    REQUIRE(root.createDirectory());
+    CHECK_FALSE(disableton::holdsPlugins(root));
+    REQUIRE(root.getChildFile("Vendor/Synth.vst3").createDirectory());
+    CHECK(disableton::holdsPlugins(root));
+    CHECK(disableton::tooBroadToSearch(juce::File("/")));
+    CHECK(disableton::tooBroadToSearch(juce::File("/Users")));
+    CHECK_FALSE(disableton::tooBroadToSearch(root));
+    root.deleteRecursively();
 }

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "TransportPanel.hpp"
+#if DISABLETON
+    #include "disableton/Honeycomb.hpp"
+#endif
 
 #include <utility>
 
@@ -412,6 +415,10 @@ void TransportPanel::paintCpuDeadline(juce::Graphics& g, juce::Rectangle<float> 
 
 void TransportPanel::paint(juce::Graphics& g) {
     g.fillAll(ActiveTheme::getColour(ActiveTheme::TRANSPORT_BACKGROUND));
+#if DISABLETON  // Honeycomb behind the transport (disableton/include/disableton/Honeycomb.hpp)
+    static disableton::Honeycomb honeycomb;
+    honeycomb.paint(g, getLocalBounds().toFloat(), ActiveTheme::getAccentColour());
+#endif
     const auto& l = layout_;
     for (const auto& frame : {l.punchFrame, l.tempoFrame, l.cursorFrame, l.selectionFrame,
                               l.loopFrame, l.gridFrame, l.memoryFrame})

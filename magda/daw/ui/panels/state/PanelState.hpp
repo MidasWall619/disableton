@@ -5,8 +5,10 @@
 #include <algorithm>
 #if DISABLETON
     #include "disableton/Disableton.hpp"
+    #include "disableton/Layout.hpp"
 #endif
 #include <iterator>
+#include <utility>
 #include <vector>
 
 #include "../content/PanelContent.hpp"
@@ -118,6 +120,10 @@ inline AllPanelStates getDefaultPanelStates() {
 #endif
     states.rightPanel.activeTabIndex = 0;
     states.rightPanel.collapsed = false;
+#if DISABLETON  // Browser on the window's left (disableton/include/disableton/Layout.hpp)
+    if (disableton::kBrowserOnLeft)
+        std::swap(states.leftPanel.tabs, states.rightPanel.tabs);
+#endif
 
     // Bottom Panel: Empty (no selection), Piano Roll, Drum Grid, Chord editor, Waveform Editor,
     // Automation Clip editor, Track Chain

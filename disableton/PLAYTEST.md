@@ -4,13 +4,11 @@ No coding needed. You need your Mac, your GitHub login, and about an hour.
 
 ## 1. Download the app
 
-1. Open the pull request on GitHub and click the **Checks** tab (or open the repository's
-   **Actions** tab and click the newest **Mac build** run).
-2. Wait until the run has a green tick. A build takes about 15 minutes.
-3. Scroll to the bottom of the run page. Under **Artifacts**, click **Disableton-mac**.
-   A zip file downloads.
-4. Double-click the zip. You get a file ending in `.dmg`. Double-click that.
-5. In the window that opens, drag **Disableton** onto the **Applications** folder.
+1. Click this link (log in to GitHub if it asks):
+   https://github.com/MidasWall619/disableton/releases/latest/download/Disableton.dmg
+   It always gets the newest build. `Disableton.dmg` downloads.
+2. Double-click `Disableton.dmg`. In the window that opens, drag **Disableton** onto the
+   **Applications** folder. If it asks, choose **Replace**.
 
 **On Windows 10 or 11:** pick the newest **Windows build** run instead and download
 **Disableton-windows**. Unzip it, open the folder inside, and double-click `Disableton.exe`.
