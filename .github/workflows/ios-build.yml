@@ -26,6 +26,11 @@ concurrency:
 
 env:
   MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build-ios
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+  # Xcode passes index-store and module flags that ccache otherwise refuses to cache.
+  CCACHE_SLOPPINESS: clang_index_store,modules,include_file_ctime,include_file_mtime,pch_defines,time_macros,ivfsoverlay
 
 jobs:
   build-ios:
@@ -48,7 +53,7 @@ jobs:
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
       - name: Install build tools
-        run: brew install ninja
+        run: brew install ninja ccache
 
       # The Faust compiler turns the built-in devices' .dsp files into C++ during the build, so it
       # has to run on this Mac, not on the phone.
@@ -73,6 +78,22 @@ jobs:
           fi
           host-faust-bin/faust --version
 
+      - name: Restore compile cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ios-${{ github.sha }}
+          restore-keys: ccache-ios-
+
+      # Xcode has no compiler-launcher setting, so its compilers are pointed at ccache wrappers.
+      - name: ccache wrappers for Xcode
+        run: |
+          mkdir -p xcode-ccache
+          printf '#!/bin/sh\nexec ccache "%s" "$@"\n' "$(xcrun -f clang)" > xcode-ccache/clang
+          printf '#!/bin/sh\nexec ccache "%s" "$@"\n' "$(xcrun -f clang++)" > xcode-ccache/clang++
+          chmod +x xcode-ccache/*
+          cat xcode-ccache/clang++
+
       # No JIT on iOS, so runtime Faust uses its interpreter. Phones have no VST3/LV2/ARA hosting.
       - name: Configure
         run: |
@@ -83,6 +104,11 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
             -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
             -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CC="$PWD/xcode-ccache/clang" \
+            -DCMAKE_XCODE_ATTRIBUTE_CXX="$PWD/xcode-ccache/clang++" \
+            -DCMAKE_XCODE_ATTRIBUTE_LD="$(xcrun -f clang)" \
+            -DCMAKE_XCODE_ATTRIBUTE_LDPLUSPLUS="$(xcrun -f clang++)" \
+            -DCMAKE_XCODE_ATTRIBUTE_COMPILER_INDEX_STORE_ENABLE=NO \
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
@@ -93,6 +119,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
+          ccache -z
           defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
           xcodebuild -project build-ios/Magda.xcodeproj \
             -target magda_daw_app -target magda_factory_presets -target magda_stock_agents \
@@ -102,11 +129,13 @@ jobs:
             > build-ios.log 2>&1 || {
               echo "::group::Errors"
               grep -E "error:|fatal error|ld: |Undefined symbol" build-ios.log | sort -u | head -300
+              grep -E '^  "|referenced from|^      ' build-ios.log | grep -B1 -A2 -E '^  "' | head -300
               echo "::endgroup::"
               tail -40 build-ios.log
               exit 1
             }
           tail -5 build-ios.log
+          ccache -s
 
       - name: Upload build log
         if: always()
