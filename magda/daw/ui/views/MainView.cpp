@@ -2332,6 +2332,12 @@ void MainView::setupSelectionCallbacks() {
         if (onBounceToNewTrackRequested)
             onBounceToNewTrackRequested(id);
     };
+#if DISABLETON
+    trackContentPanel->onSampleBounceRequested = [this](ClipId id, int action) {
+        if (onSampleBounceRequested)
+            onSampleBounceRequested(id, action);
+    };
+#endif
     // Keep the transparent grid overlay clean while a clip is being dragged —
     // the incremental repaint from the clip's setBounds doesn't reach this
     // sibling, leaving a trail of grid lines over the vacated area.

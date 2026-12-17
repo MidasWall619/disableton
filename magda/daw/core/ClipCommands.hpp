@@ -995,6 +995,68 @@ class BounceToNewTrackCommand : public UndoableCommand {
     }
 };
 
+#if DISABLETON  // Bounce submenu: Bounce to Sampler, Save as Sample (disableton/README.md)
+/**
+ * @brief Bounce a clip (full chain) to a new track whose Sampler plays it.
+ *
+ * Renders like BounceToNewTrackCommand, then makes a new track holding a Sampler loaded with
+ * the file (root C3, note 60) and a MIDI clip in the bounce's place that plays it once, so the
+ * new track sounds exactly like the bounce until its notes are changed.
+ */
+class BounceToSamplerCommand : public UndoableCommand {
+  public:
+    BounceToSamplerCommand(ClipId clipId, AudioEngine* engine, BounceRange range = {});
+
+    juce::String getDescription() const override {
+        return "Bounce to Sampler";
+    }
+
+    void execute() override;
+    void undo() override;
+    std::optional<EditForm> editForm() const override;
+    bool didMutate() const override {
+        return made_.has_value();
+    }
+
+    bool wasSuccessful() const {
+        return success_;
+    }
+
+    juce::String getErrorMessage() const {
+        return errorMessage_;
+    }
+
+  private:
+    ClipId clipId_;
+    AudioEngine* engine_;
+    BounceRange range_;
+    TrackId newTrackId_ = INVALID_TRACK_ID;
+    bool success_ = false;
+    juce::String errorMessage_;
+    std::optional<TrackRestore> made_;
+    void render();
+};
+
+/** What came of saving a clip as a sample. */
+struct SaveAsSampleResult {
+    juce::File file;      ///< The file written; empty when nothing was.
+    juce::String error;   ///< Worth showing; empty on success or a plain cancel.
+};
+
+/// The folder our bounced samples go to: beside the MIDI clip library, so the browser finds them.
+juce::File sampleLibraryDirectory();
+
+/**
+ * @brief Render @p clipId (full chain, over @p range) into a WAV file. Not an edit: the song is
+ *        untouched, so there is nothing to undo.
+ *
+ * @p destination empty saves into sampleLibraryDirectory() under a free name and adds it to the
+ * library so the browser lists it; otherwise it is written exactly there.
+ */
+SaveAsSampleResult saveClipAsSample(ClipId clipId, AudioEngine* engine, BounceRange range,
+                                    const juce::File& destination = {});
+#endif
+
 /**
  * @brief Command for flattening a MIDI clip (expand loops/offsets into a flat note list)
  *

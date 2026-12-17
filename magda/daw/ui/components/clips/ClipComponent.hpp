@@ -155,6 +155,9 @@ class ClipComponent : public juce::Component,
     std::function<void(ClipId)> onBounceInPlaceRequested;  // bounce MIDI clip in place (synth only)
     std::function<void(ClipId)>
         onBounceToNewTrackRequested;                // bounce clip to new track (full chain)
+#if DISABLETON  // Bounce submenu: 60 Bounce to Sampler, 61 Save as Sample to Library, 62 to a file
+    std::function<void(ClipId, int)> onSampleBounceRequested;
+#endif
     std::function<double(double)> snapTimeToGrid;   // Optional grid snapping
     std::function<double(double)> snapBeatsToGrid;  // The same grid, in beats
 

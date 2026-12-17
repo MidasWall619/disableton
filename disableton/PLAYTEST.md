@@ -58,6 +58,16 @@ Write down anything odd, even small things. A screenshot helps (Shift+Cmd+4).
 - Drop a drum loop in, pick "Beats" as its warp mode, and change the tempo. The hits should stay
   sharp and in time.
 
+**Bounce (new)**
+- Right-click any clip in Arrangement and open the Bounce submenu.
+- Bounce to Sampler: a new track appears under it with a Sampler holding the sound and a clip
+  that plays it. Play both: they should sound the same. Mute the old track and play a few
+  keys on the new one to play your bounce as an instrument. Cmd+Z takes the new track away.
+- Save as Sample to Library: a message says "Saved sample". Look for it in the browser on the
+  left. Save as Sample File... lets you pick a name and folder instead.
+- Bounce in Place (MIDI clips), Bounce to New Track, Consolidate Clip and Bounce Time
+  Selection live here now too.
+
 **The week 1 check**
 - Use it for an hour. Did it crash?
 - Save a song, quit, reopen it. Is everything where you left it?

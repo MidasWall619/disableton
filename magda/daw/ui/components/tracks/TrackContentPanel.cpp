@@ -2766,6 +2766,12 @@ void TrackContentPanel::rebuildClipComponents() {
             if (onBounceToNewTrackRequested)
                 onBounceToNewTrackRequested(id);
         };
+#if DISABLETON
+        clipComp->onSampleBounceRequested = [this](ClipId id, int action) {
+            if (onSampleBounceRequested)
+                onSampleBounceRequested(id, action);
+        };
+#endif
 
         // Wire up grid snapping
         clipComp->snapTimeToGrid = snapTimeToGrid;

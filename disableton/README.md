@@ -37,7 +37,9 @@ app code.
 | `magda/daw/core/UpdateChecker.cpp` | Never checks for MAGDA releases |
 | `magda/daw/ui/windows/MenuManager.cpp` | No "Check for Updates" item; "About Disableton" |
 | `magda/daw/ui/panels/state/PanelState.hpp` | No AI chat tab in the side panel |
-| `magda/daw/ui/components/clips/ClipComponent.cpp` | No "Split into Stems" in the clip menu |
+| `magda/daw/ui/components/clips/ClipComponent.cpp` | No "Split into Stems" in the clip menu; every bounce and render item gathered in one Bounce submenu |
+| `magda/daw/core/ClipCommands.hpp`, `magda/daw/audio/ClipCommands.cpp` | Bounce to Sampler (a new track whose Sampler plays the bounce) and Save as Sample (to the library or a chosen file) |
+| `ClipComponent.hpp`, `TrackContentPanel.*`, `MainView.*`, `magda/daw/ui/windows/MainWindow.cpp` | Carry the Bounce submenu's new items to the app, which runs them |
 | `magda/daw/ui/windows/MainWindowCommands.cpp` | Applies Live's default keys |
 | `magda/daw/core/TrackPropertyCommands.hpp` | Soloing a track unsolos the others unless Cmd is held (undo restores them) |
 | `magda/daw/core/TrackManager.cpp` | Arming a track disarms the others unless Cmd is held |

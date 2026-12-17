@@ -3750,6 +3750,10 @@ void ClipComponent::showContextMenu() {
     }
 
     // Render Clip(s) - available for audio clips (single or multi-selection)
+#if DISABLETON
+    bool canRenderClips = false;
+    bool canRenderTimeSelection = false;
+#endif
     {
         bool allAudio = true;
         if (isMultiSelection) {
@@ -3764,10 +3768,14 @@ void ClipComponent::showContextMenu() {
             const auto* clipInfo = getClipInfo();
             allAudio = clipInfo && clipInfo->isAudio();
         }
+#if DISABLETON  // these live in the Bounce submenu below
+        canRenderClips = allAudio;
+#else
         if (allAudio) {
             menu.addSeparator();
             menu.addItem(9, isMultiSelection ? "Render Selected Clip(s)" : "Render Selected Clip");
         }
+#endif
     }
 
     // Render Time Selection - always available (not for chord progressions)
@@ -3781,7 +3789,11 @@ void ClipComponent::showContextMenu() {
             hasLoop = state.loop.isValid();
             hasCursor = state.editCursorPosition >= 0.0;
         }
+#if DISABLETON
+        canRenderTimeSelection = hasTimeSelection;
+#else
         menu.addItem(10, "Render Time Selection", hasTimeSelection);
+#endif
         menu.addSeparator();
         menu.addItem(30, "Insert Time", hasTimeSelection);
         menu.addItem(31, "Duplicate Time Range", hasTimeSelection);
@@ -3816,10 +3828,31 @@ void ClipComponent::showContextMenu() {
                 canBounceInPlace = trackInfo && trackInfo->hasInstrument();
             }
         }
+#if DISABLETON
+        // Every way to turn a clip into audio, in one submenu (disableton/README.md).
+        const bool canBounce = hasSelection && !isFrozen;
+        const bool arrangementClip = clipForMenu && clipForMenu->view == ClipView::Arrangement;
+        juce::PopupMenu bounceMenu;
+        bounceMenu.addItem(11, "Bounce in Place", canBounceInPlace && !isFrozen);
+        bounceMenu.addItem(12, isMultiSelection ? "Bounce to New Tracks" : "Bounce to New Track",
+                           canBounce);
+        bounceMenu.addItem(60, "Bounce to Sampler", canBounce && !isMultiSelection);
+        bounceMenu.addSeparator();
+        bounceMenu.addItem(9, isMultiSelection ? "Consolidate Clips" : "Consolidate Clip",
+                           canRenderClips);
+        bounceMenu.addItem(10, "Bounce Time Selection", canRenderTimeSelection);
+        bounceMenu.addSeparator();
+        bounceMenu.addItem(61, "Save as Sample to Library",
+                           hasSelection && !isMultiSelection && arrangementClip);
+        bounceMenu.addItem(62, "Save as Sample File...",
+                           hasSelection && !isMultiSelection && arrangementClip);
+        menu.addSubMenu("Bounce", bounceMenu, hasSelection);
+#else
         menu.addItem(11, "Bounce In Place", canBounceInPlace && !isFrozen);
 
         // Bounce To New Track: available for any clip
         menu.addItem(12, "Bounce To New Track", hasSelection && !isFrozen);
+#endif
     }
 
     // Show menu
@@ -4378,6 +4411,15 @@ void ClipComponent::showContextMenu() {
                 }
                 break;
             }
+
+#if DISABLETON
+            case 60:  // Bounce to Sampler
+            case 61:  // Save as Sample to Library
+            case 62:  // Save as Sample File...
+                if (onSampleBounceRequested)
+                    onSampleBounceRequested(clipId_, result);
+                break;
+#endif
 
             case 13: {  // Slice at Warp Markers In Place
                 double tempo = parentPanel_ ? parentPanel_->getTempo() : 120.0;

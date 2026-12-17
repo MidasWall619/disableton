@@ -1073,6 +1073,49 @@ MainWindow::MainComponent::MainComponent(AudioEngine* externalEngine) {
             daw::ui::Toast::showGlobal(error, 5000);
     };
 
+#if DISABLETON  // Bounce submenu: Bounce to Sampler, Save as Sample (disableton/README.md)
+    mainView->onSampleBounceRequested = [this, getBounceRange](ClipId clipId, int action) {
+        auto* engine = getAudioEngine();
+        if (!engine)
+            return;
+        const auto range = getBounceRange();
+        if (action == 60) {
+            auto cmd = std::make_unique<BounceToSamplerCommand>(clipId, engine, range);
+            auto* cmdPtr = cmd.get();
+            UndoManager::getInstance().executeCommand(std::move(cmd));
+            if (auto err = cmdPtr->getErrorMessage(); err.isNotEmpty())
+                daw::ui::Toast::showGlobal(err, 5000);
+            return;
+        }
+        auto report = [](const SaveAsSampleResult& result) {
+            if (result.error.isNotEmpty())
+                daw::ui::Toast::showGlobal(result.error, 5000);
+            else if (result.file != juce::File())
+                daw::ui::Toast::showGlobal("Saved sample: " + result.file.getFileName(), 4000);
+        };
+        if (action == 61) {
+            report(saveClipAsSample(clipId, engine, range));
+            return;
+        }
+        const auto* clip = ClipManager::getInstance().getClip(clipId);
+        const auto name = clip && clip->name.isNotEmpty() ? clip->name : juce::String("Sample");
+        auto chooser = std::make_shared<juce::FileChooser>(
+            "Save as Sample", sampleLibraryDirectory().getChildFile(name + ".wav"), "*.wav");
+        chooser->launchAsync(juce::FileBrowserComponent::saveMode |
+                                 juce::FileBrowserComponent::canSelectFiles |
+                                 juce::FileBrowserComponent::warnAboutOverwriting,
+                             [this, chooser, clipId, range, report](const juce::FileChooser& fc) {
+                                 auto file = fc.getResult();
+                                 if (file == juce::File())
+                                     return;
+                                 if (!file.hasFileExtension(".wav"))
+                                     file = file.withFileExtension(".wav");
+                                 if (auto* eng = getAudioEngine())
+                                     report(saveClipAsSample(clipId, eng, range, file));
+                             });
+    };
+#endif
+
     juce::Logger::writeToLog("[MainComponent] Setting up resize handles, view mode, callbacks...");
     setupResizeHandles();
     setupViewModeListener();

@@ -234,6 +234,9 @@ class TrackContentPanel : public juce::Component,
     std::function<void()> onPasteRippleRequested;      // Ripple-insert clipboard span, then paste
     std::function<void(ClipId)> onBounceInPlaceRequested;     // Bounce MIDI clip in place
     std::function<void(ClipId)> onBounceToNewTrackRequested;  // Bounce clip to new track
+#if DISABLETON  // Bounce submenu: 60 Bounce to Sampler, 61 Save as Sample to Library, 62 to a file
+    std::function<void(ClipId, int)> onSampleBounceRequested;
+#endif
     // Fires while a clip is being dragged/resized. The transparent grid overlay
     // is a sibling stacked above the track viewport; the incremental invalidation
     // from a clip's setBounds doesn't reliably reach it, leaving a trail of grid

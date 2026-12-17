@@ -32,6 +32,10 @@
 #include "core/SourceRestore.hpp"
 #include "core/TrackManager.hpp"
 #include "core/WarpMarkerCommands.hpp"
+#if DISABLETON  // Save as Sample indexes the file into the library
+#include "media_db/MediaDbContext.hpp"
+#include "media_db/MediaDbIndexer.hpp"
+#endif
 
 namespace magda {
 
@@ -2778,6 +2782,204 @@ std::optional<EditForm> BounceToNewTrackCommand::editForm() const {
     form.append(trackCreationForm(*made_));
     return form;
 }
+
+#if DISABLETON  // Bounce submenu: Bounce to Sampler, Save as Sample (disableton/README.md)
+// ============================================================================
+// Bounce to Sampler, Save as Sample
+// ============================================================================
+
+namespace {
+
+/// A full-chain render of @p clipId over @p range into @p file, as BounceToNewTrackCommand does.
+/// Empty on success; "cancelled" when the user cancelled; otherwise a message to show.
+juce::String renderClipToFile(ClipId clipId, AudioEngine* engine, const BounceRange& range,
+                              const juce::File& file, const juce::String& progressTitle,
+                              BounceRenderRange& rendered) {
+    const auto* clip = ClipManager::getInstance().getClip(clipId);
+    if (clip == nullptr || engine == nullptr || !engine->hasActiveEdit())
+        return "Bounce failed: nothing to bounce.";
+
+    const auto* tempoMap =
+        TimelineController::getCurrent() ? TimelineController::getCurrent()->tempoMap() : nullptr;
+    rendered = resolveBounceRenderRange(*clip, range, tempoMap, false);
+    const auto trackId = clip->trackId;
+
+    if (file.getParentDirectory().createDirectory().failed() ||
+        !file.getParentDirectory().hasWriteAccess())
+        return "Bounce failed: can't write to the folder:\n" +
+               file.getParentDirectory().getFullPathName();
+
+    PlaybackResumeScope playbackScope(*engine);
+    const auto& project = ProjectManager::getInstance().getCurrentProjectInfo();
+
+    InsertCaptureScope captureScope;
+    if (trackNeedsInsertCapture(trackId)) {
+        if (!runInsertCapturePass(*engine, rendered.startSeconds, rendered.endSeconds,
+                                  project.sampleRate))
+            return "cancelled";
+        captureScope.service = engine->getInsertRenderCapture();
+    }
+
+    const auto request = bounceRenderRequest(rendered, trackId, clipId, file,
+                                             project.bounceBitDepth, project.sampleRate, true);
+    bool cancelled = false;
+    bool ok = false;
+    {
+        auto session = engine->createOfflineRenderSession(false);
+        RenderProgressWindow progressWindow(progressTitle,
+                                            session ? session->createTask(request) : nullptr);
+        cancelled = !progressWindow.runThread();
+        ok = progressWindow.wasSuccessful();
+    }
+    if (cancelled || !ok) {
+        if (file.existsAsFile())
+            file.deleteFile();
+        return cancelled ? juce::String("cancelled")
+                         : "Bounce failed: couldn't write the audio file "
+                           "(the disk may be full or unwritable):\n" +
+                               file.getFullPathName();
+    }
+    return {};
+}
+
+juce::String bounceFileName(ClipId clipId) {
+    const auto* clip = ClipManager::getInstance().getClip(clipId);
+    const auto* track = clip ? TrackManager::getInstance().getTrack(clip->trackId) : nullptr;
+    return expandBouncePattern(clip && clip->name.isNotEmpty() ? clip->name : "clip",
+                               track ? track->name : "Track");
+}
+
+}  // namespace
+
+BounceToSamplerCommand::BounceToSamplerCommand(ClipId clipId, AudioEngine* engine,
+                                               BounceRange range)
+    : clipId_(clipId), engine_(engine), range_(range) {}
+
+void BounceToSamplerCommand::render() {
+    errorMessage_.clear();
+    success_ = false;
+    newTrackId_ = INVALID_TRACK_ID;
+    const auto* clip = ClipManager::getInstance().getClip(clipId_);
+    if (clip == nullptr || engine_ == nullptr)
+        return;
+    const auto sourceName = clip->name;
+    const auto sourceColour = clip->colour;
+    const auto sourceTrackId = clip->trackId;
+
+    // In the project's renders folder, like any bounce, so the project keeps the file.
+    auto rendersDir = ProjectManager::getInstance().getRendersDirectory();
+    if (rendersDir == juce::File())
+        rendersDir = engine_->getEditFile().getParentDirectory().getChildFile("renders");
+    const auto file = rendersDir.getNonexistentChildFile(bounceFileName(clipId_), ".wav", false);
+
+    BounceRenderRange rendered;
+    const auto error =
+        renderClipToFile(clipId_, engine_, range_, file, "Bouncing to Sampler...", rendered);
+    if (error.isNotEmpty()) {
+        if (error != "cancelled")
+            errorMessage_ = error;
+        return;
+    }
+
+    auto& trackManager = TrackManager::getInstance();
+    newTrackId_ = trackManager.createTrack(
+        sourceName.isNotEmpty() ? sourceName + " (sampler)" : "Sampler", TrackType::Media);
+    if (newTrackId_ == INVALID_TRACK_ID)
+        return;
+    if (const int sourceIndex = trackManager.getTrackIndex(sourceTrackId); sourceIndex >= 0)
+        trackManager.moveTrack(newTrackId_, sourceIndex + 1);
+
+    trackManager.addDeviceToTrack(newTrackId_,
+                                  padSamplerDevice(file.getFullPathName(), kPadRootNote));
+    trackManager.notifyTrackDevicesChanged(newTrackId_);
+
+    auto& clipManager = ClipManager::getInstance();
+    const ClipId midiClipId = clipManager.createMidiClipBeats(newTrackId_, rendered.startBeats,
+                                                              rendered.lengthBeats());
+    if (midiClipId != INVALID_CLIP_ID) {
+        MidiNote note;
+        note.noteNumber = kPadRootNote;
+        note.velocity = 127;  // The sampler's full velocity is the bounce's own level.
+        note.startBeat = 0.0;
+        note.lengthBeats = rendered.lengthBeats();
+        clipManager.addMidiNote(midiClipId, note);
+        if (auto* midiClip = clipManager.getClip(midiClipId)) {
+            midiClip->colour = sourceColour;
+            midiClip->name = sourceName.isNotEmpty() ? sourceName : "Sampler";
+        }
+        clipManager.forceNotifyClipsChanged();
+    }
+    success_ = true;
+}
+
+void BounceToSamplerCommand::execute() {
+    if (made_) {
+        restoreTracks(*made_);
+        success_ = true;
+        return;
+    }
+    render();
+    if (success_)
+        made_ = TrackRestore{newTrackId_, collectTrackSubtree(newTrackId_), {}};
+}
+
+void BounceToSamplerCommand::undo() {
+    if (!success_)
+        return;
+    TrackManager::getInstance().deleteTrack(made_->rootId);
+    success_ = false;
+}
+
+std::optional<EditForm> BounceToSamplerCommand::editForm() const {
+    if (!made_)
+        return EditForm{};
+    EditForm form;
+    form.append(trackCreationForm(*made_));
+    return form;
+}
+
+juce::File sampleLibraryDirectory() {
+    auto& ctx = magda::media::MediaDbContext::getInstance();
+    if (ctx.ensureInitialized()) {
+        const juce::File midiDir(juce::String(ctx.midiClipsDir().string()));
+        return midiDir.getParentDirectory().getChildFile("samples");
+    }
+    return juce::File::getSpecialLocation(juce::File::userMusicDirectory)
+        .getChildFile("Disableton")
+        .getChildFile("Samples");
+}
+
+SaveAsSampleResult saveClipAsSample(ClipId clipId, AudioEngine* engine, BounceRange range,
+                                    const juce::File& destination) {
+    SaveAsSampleResult result;
+    const bool toLibrary = destination == juce::File();
+    const auto file = toLibrary ? sampleLibraryDirectory().getNonexistentChildFile(
+                                      bounceFileName(clipId), ".wav", false)
+                                : destination;
+
+    BounceRenderRange rendered;
+    const auto error =
+        renderClipToFile(clipId, engine, range, file, "Saving as Sample...", rendered);
+    if (error.isNotEmpty()) {
+        if (error != "cancelled")
+            result.error = error;
+        return result;
+    }
+    result.file = file;
+
+    if (toLibrary) {
+        // Indexed as saveClipToLibrary indexes a MIDI clip, so the browser lists it at once.
+        auto& ctx = magda::media::MediaDbContext::getInstance();
+        if (ctx.ensureInitialized()) {
+            magda::media::MediaDbIndexer indexer(ctx.db(), nullptr);
+            indexer.indexFile(std::filesystem::path(file.getFullPathName().toStdString()),
+                              magda::media::MediaDbIndexer::Mode::ForceAll);
+            ctx.bumpMediaRevision();
+        }
+    }
+    return result;
+}
+#endif
 
 // ============================================================================
 // FlattenMidiClipCommand
