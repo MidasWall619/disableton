@@ -141,8 +141,10 @@ class FdnReverb {
         float target = 1.0f;
         float gain = 0.0f;
         float lowpass = 0.0f;
-        double phase = 0.0;
-        double phaseStep = 0.0;
+        double lfoSin = 0.0;  // the LFO as a unit vector, rotated each sample
+        double lfoCos = 1.0;
+        double stepSin = 0.0;
+        double stepCos = 1.0;
     };
     struct Allpass {
         std::vector<float> buffer;

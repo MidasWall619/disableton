@@ -109,6 +109,7 @@ app code.
 | `magda/daw/engine/plugin_scanner_main.cpp`, `magda/daw/CMakeLists.txt` (also) | The plug-in scanner stays out of the Dock (`packaging/scanner-Info.plist`) |
 | `magda/daw/ui/dialogs/Mascot.hpp`, `Mascot.cpp` | The black cat in place of MAGDA Lisa; her eye glow is blurred once and only repaints when it changes |
 | `magda/daw/ui/panels/TransportPanel.cpp`, `content/TrackChainContent.cpp` | Honeycomb background |
+| `magda/daw/ui/components/timeline/TimelineComponent.cpp`, `TimeRuler.cpp` | A moving playhead repaints only the strips it leaves and enters, not the whole ruler |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
 

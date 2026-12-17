@@ -197,8 +197,19 @@ void TimeRuler::setClipContentOffset(double offsetSeconds) {
 
 void TimeRuler::setPlayheadPosition(double positionSeconds) {
     if (playheadPosition != positionSeconds) {
+#if DISABLETON  // Only the old and new tick strips change while the song plays
+        const bool wasShown = playheadPosition >= 0.0;
+        const int oldX = timeToPixel(playheadPosition);
+        playheadPosition = positionSeconds;
+        const int newX = timeToPixel(playheadPosition);
+        if (wasShown)
+            repaint(oldX - 2, 0, 4, getHeight());
+        if (playheadPosition >= 0.0)
+            repaint(newX - 2, 0, 4, getHeight());
+#else
         playheadPosition = positionSeconds;
         repaint();
+#endif
     }
 }
 
