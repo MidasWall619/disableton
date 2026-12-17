@@ -65,6 +65,25 @@ std::vector<SlotInfo> Phaser::slotInfos() const {
                        .minValue = 0.0f,
                        .maxValue = 1.0f,
                        .defaultValue = 0.6f};
+    // DISABLETON: Sync and its Division, whose choices are the dsp's own menu (default 1 Bar).
+    infos[kSyncSlot] = {.name = "Sync",
+                        .scale = sdk::ParameterScale::Discrete,
+                        .minValue = 0.0f,
+                        .maxValue = 1.0f,
+                        .defaultValue = 0.0f,
+                        .scaleAnchor = std::numeric_limits<float>::quiet_NaN(),
+                        .choices = {"Off", "On"}};
+    infos[kDivisionSlot].name = "Division";
+    infos[kDivisionSlot].scale = sdk::ParameterScale::Discrete;
+    const auto divisionValues = menuValuesForIdx(kDivisionSlot);
+    if (!divisionValues.empty()) {
+        const int n = static_cast<int>(divisionValues.size());
+        infos[kDivisionSlot].choices = menuLabelsForIdx(kDivisionSlot);
+        infos[kDivisionSlot].maxValue = static_cast<float>(n - 1);
+        for (int i = 0; i < n; ++i)
+            if (std::abs(divisionValues[static_cast<size_t>(i)] - 4.0f) < 1e-3f)
+                infos[kDivisionSlot].defaultValue = static_cast<float>(i);
+    }
 
     return infos;
 }

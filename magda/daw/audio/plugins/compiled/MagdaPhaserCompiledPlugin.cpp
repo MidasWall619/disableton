@@ -10,7 +10,7 @@ namespace magda::daw::audio::compiled {
 constexpr AliasSpec kAliases[] = {
     {"rate", 0, "Rate"},     {"depth", 1, "Depth"},   {"feedback", 2, "Feedback"},
     {"stages", 3, "Stages"}, {"min_hz", 4, "Min Hz"}, {"max_hz", 5, "Max Hz"},
-    {"mix", 6, "Mix"},
+    {"mix", 6, "Mix"},       {"sync", 7, "Sync"},     {"division", 8, "Division"},  // DISABLETON
 };
 
 // Tracktion's retired Phaser loads here; see core/LegacyDeviceAliases.hpp.

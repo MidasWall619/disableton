@@ -78,8 +78,9 @@ app code.
 | `magda/daw/audio/faust_dsp/compiled/dynamics/magda_gate_expander.dsp`, `magda/devices/faust/effects/GateExpander.*` | Gate: sidechain key, Hold, Flip (duck), Key Filter |
 | `MagdaGateExpanderCompiledPlugin.cpp`, `CompiledGateCurveView.cpp` | Their names, description and knob pages |
 | `tests/dsp/test_gate_key.cpp` | Tests for the Gate's new controls |
+| `magda/daw/audio/faust_dsp/compiled/modulation/magda_phaser.dsp`, `magda/devices/faust/effects/Phaser.*`, `MagdaPhaserCompiledPlugin.cpp`, `CompiledPhaserCurveView.cpp` | Phaser: tempo Sync and Division, knob pages |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's new controls |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |

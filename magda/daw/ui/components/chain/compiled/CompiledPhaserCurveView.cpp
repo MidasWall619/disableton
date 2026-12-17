@@ -360,13 +360,24 @@ void CompiledPhaserCurveView::paint(juce::Graphics& g) {
 }
 
 const CompiledPresentationSpec& getMagdaPhaserPresentation() {
+    // DISABLETON: knob pages, with the new Sync and Division beside Rate.
+    using Phaser = magda::daw::audio::compiled::MagdaPhaserCompiledPlugin;
+    static constexpr int kKnobSlots[] = {
+        Phaser::kRateSlot,  Phaser::kSyncSlot,     Phaser::kDivisionSlot,  //
+        Phaser::kDepthSlot, Phaser::kFeedbackSlot, Phaser::kStagesSlot,    //
+        Phaser::kMinHzSlot, Phaser::kMaxHzSlot,    -1,
+    };
+    static constexpr const char* kKnobPages[] = {"Speed", "Sweep", "Range"};
     static const CompiledPresentationSpec kSpec{
         .pluginId = magda::daw::audio::compiled::MagdaPhaserCompiledPlugin::xmlTypeName,
-        .layoutCellCount = 7,
-        .layoutCellsPerRow = 7,
+        .layoutCellCount = Phaser::kHostSlotCount,
+        .layoutCellsPerRow = 3,
         .createPanel = [](juce::String pluginId) -> std::unique_ptr<CompiledDevicePanel> {
             return std::make_unique<CompiledPhaserCurveView>(pluginId);
         },
+        .knobSlots = kKnobSlots,
+        .knobColumns = 3,
+        .knobPageNames = kKnobPages,
         .mixSlot = magda::daw::audio::compiled::MagdaPhaserCompiledPlugin::kMixSlot,
     };
     return kSpec;

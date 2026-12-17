@@ -10,9 +10,8 @@ msm = library("magda_smoothing.lib");
 // User controls
 // ============================================================================
 
-rate     = hslider("Rate [unit:Hz] [scale:log] [scaleAnchor:1] [idx:0]",
-                   0.5, 0.05, 10.0, 0.01)
-         : msm.smooth(ba.tau2pole(0.05));
+rate_hz  = hslider("Rate [unit:Hz] [scale:log] [scaleAnchor:1] [idx:0] [gate:!7]",
+                   0.5, 0.05, 10.0, 0.01);
 
 // Sweep depth. 0..1 is conventional phasing; 2 turns it into pure-allpass
 // vibrato (per Faust's phaser2 docs).
@@ -37,6 +36,30 @@ frqMax   = hslider("Max Hz [unit:Hz] [scale:log] [scaleAnchor:2000] [idx:5]",
 
 mix      = hslider("Mix [idx:6]", 0.6, 0.0, 1.0, 0.001)
          : msm.smooth(ba.tau2pole(0.02));
+
+// DISABLETON: the sweep can follow the tempo, as the Chorus and Flanger do.
+sync     = checkbox("Sync [idx:7]");
+division = nentry("Division [idx:8] [gate:7] [style:menu{
+                    '1/32':0.125;
+                    '1/16T':0.16667;
+                    '1/16':0.25;
+                    '1/16.':0.375;
+                    '1/8T':0.33333;
+                    '1/8':0.5;
+                    '1/8.':0.75;
+                    '1/4T':0.66667;
+                    '1/4':1.0;
+                    '1/4.':1.5;
+                    '1/2T':1.33333;
+                    '1/2':2.0;
+                    '1/2.':3.0;
+                    '1/1':4.0;
+                    '2/1':8.0;
+                    '4/1':16.0
+                  }]", 4.0, 0.125, 16.0, 0.001);
+bpm      = nentry("BPM [role:projectTempo] [hidden:1] [idx:63]", 120.0, 20.0, 999.0, 0.001);
+rate     = ((1.0 - sync) * rate_hz + sync * bpm / (60.0 * max(division, 0.001)))
+         : msm.smooth(ba.tau2pole(0.05));
 
 // ============================================================================
 // DSP

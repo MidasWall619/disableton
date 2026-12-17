@@ -28,7 +28,9 @@ class Phaser : public CompiledEffect {
     static constexpr int kMinHzSlot = 4;
     static constexpr int kMaxHzSlot = 5;
     static constexpr int kMixSlot = 6;
-    static constexpr int kHostSlotCount = 7;
+    static constexpr int kSyncSlot = 7;      // DISABLETON
+    static constexpr int kDivisionSlot = 8;  // DISABLETON
+    static constexpr int kHostSlotCount = 9;
 
     std::string devicePluginId() const override {
         return xmlTypeName;
