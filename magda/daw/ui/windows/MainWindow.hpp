@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "../../core/Config.hpp"
@@ -254,6 +255,15 @@ class MainWindow::MainComponent : public juce::Component,
     // Persists user keyboard-shortcut remaps (#20). Created after the commands
     // are registered; loads saved overrides and re-saves on any change.
     std::unique_ptr<KeyMappingStore> keyMappingStore_;
+
+#if DISABLETON
+    // Where Z zoomed from, for X (zoomBack).
+    struct SavedZoom {
+        double pixelsPerBeat;
+        double scrollX;
+    };
+    std::optional<SavedZoom> zoomBeforeZoomToSelection_;
+#endif
 
     // Current view mode
     ViewMode currentViewMode = ViewMode::Arrange;

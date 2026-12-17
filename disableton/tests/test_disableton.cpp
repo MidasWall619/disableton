@@ -399,6 +399,25 @@ TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][
         CHECK(rec.defaultKeypresses.contains(K(K::F9Key, 0, 0)));
     }
 
+    SECTION("Zoom and travel keys are Live's") {
+        auto zoomInInfo = infoWithKeys(zoomIn, {K('h', 0, 0)});
+        disableton::applyLiveKeys(zoomIn, zoomInInfo);
+        CHECK(zoomInInfo.defaultKeypresses.contains(K('=', 0, 0)));
+        CHECK_FALSE(zoomInInfo.defaultKeypresses.contains(K('h', 0, 0)));
+
+        const std::pair<juce::CommandID, K> expected[] = {
+            {zoomToSelection, K('z', 0, 0)},         {zoomBack, K('x', 0, 0)},
+            {zoomToFitWidth, K('w', 0, 0)},          {goToStart, K(K::homeKey, 0, 0)},
+            {goToEnd, K(K::endKey, 0, 0)},           {editCursorEarlier, K(K::leftKey, 0, 0)},
+            {editCursorLater, K(K::rightKey, 0, 0)},
+        };
+        for (const auto& [command, key] : expected) {
+            auto info = infoWithKeys(command, {});
+            disableton::applyLiveKeys(command, info);
+            CHECK(info.defaultKeypresses.contains(key));
+        }
+    }
+
     SECTION("Commands we don't list keep MAGDA's keys") {
         auto undoInfo = infoWithKeys(undo, {K('z', cmd, 0)});
         disableton::applyLiveKeys(undo, undoInfo);

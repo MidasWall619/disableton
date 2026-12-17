@@ -49,8 +49,14 @@ inline const std::vector<LiveKeyBinding>& liveKeyBindings() {
         {record, {K(K::F9Key, 0, 0)}},
         {goToStart, {K(K::homeKey, 0, 0)}},
         {goToEnd, {K(K::endKey, 0, 0)}},
-        {zoomIn, {K('=', 0, 0), K('+', shift, 0), K('h', 0, 0)}},
-        {zoomOut, {K('-', 0, 0), K('g', 0, 0)}},
+        // H and G were MAGDA's (Cubase's) zoom keys; H is Live's track-height key, so both go.
+        {zoomIn, {K('=', 0, 0), K('+', shift, 0), K(K::numberPadAdd, 0, 0)}},
+        {zoomOut, {K('-', 0, 0), K(K::numberPadSubtract, 0, 0)}},
+        {zoomToSelection, {K('z', 0, 0)}},
+        {zoomBack, {K('x', 0, 0)}},
+        {zoomToFitWidth, {K('w', 0, 0)}},
+        {editCursorEarlier, {K(K::leftKey, 0, 0)}},
+        {editCursorLater, {K(K::rightKey, 0, 0)}},
     };
     return bindings;
 }

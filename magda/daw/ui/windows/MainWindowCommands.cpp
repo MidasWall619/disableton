@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <ranges>
 
@@ -185,6 +186,9 @@ void MainWindow::MainComponent::getAllCommands(juce::Array<juce::CommandID>& com
         toggleArrangeSession, cycleViewForward, cycleViewBackward, uiScaleUp, uiScaleDown,
         togglePianoRollFullscreen, zoomIn, zoomOut, showLiveView, showArrangeView, showMixView,
         showToolPalette,
+#if DISABLETON
+        zoomToSelection, zoomBack, zoomToFitWidth, editCursorEarlier, editCursorLater,
+#endif
         // Help
         about,
         // Settings
@@ -658,6 +662,27 @@ void MainWindow::MainComponent::getCommandInfo(juce::CommandID commandID,
             result.setInfo("Audio/MIDI Settings", "Open the audio and MIDI device settings",
                            "Settings", 0);
             break;
+
+#if DISABLETON
+        case zoomToSelection:
+            result.setInfo("Zoom to Selection",
+                           "Zoom to the time selection, or to the selected clips", "View", 0);
+            break;
+        case zoomBack:
+            result.setInfo("Zoom Back", "Return to the zoom before Zoom to Selection", "View", 0);
+            break;
+        case zoomToFitWidth:
+            result.setInfo("Zoom to Whole Song", "Fit the whole song in the window", "View", 0);
+            break;
+        case editCursorEarlier:
+            result.setInfo("Move Insert Marker Earlier",
+                           "Move the insert marker one grid step left", "Transport", 0);
+            break;
+        case editCursorLater:
+            result.setInfo("Move Insert Marker Later", "Move the insert marker one grid step right",
+                           "Transport", 0);
+            break;
+#endif
 
         default:
             break;
@@ -2146,6 +2171,72 @@ bool MainWindow::MainComponent::perform(const InvocationInfo& info) {
 
         case showToolPalette:
             return mainView != nullptr && mainView->showToolPalette();
+
+#if DISABLETON
+        case zoomToSelection: {
+            if (mainView == nullptr)
+                return false;
+            auto& timeline = mainView->getTimelineController();
+            const auto& state = timeline.getState();
+            double start = -1.0, end = -1.0;
+            if (state.selection.isActive()) {
+                start = state.selection.startBeats;
+                end = state.selection.endBeats;
+            } else {
+                for (auto clipId : selectedClips) {
+                    if (const auto* clip = clipManager.getClip(clipId)) {
+                        start =
+                            start < 0.0 ? clip->startBeats : juce::jmin(start, clip->startBeats);
+                        end = juce::jmax(end, clip->getEndBeatsRaw());
+                    }
+                }
+            }
+            if (start < 0.0 || end <= start)
+                return false;
+            zoomBeforeZoomToSelection_ = SavedZoom{state.zoom.horizontalZoom, state.zoom.scrollX};
+            timeline.dispatch(ZoomToFitBeatsEvent{start, end, 0.05});
+            return true;
+        }
+
+        case zoomBack: {
+            if (mainView == nullptr || !zoomBeforeZoomToSelection_)
+                return false;
+            auto& timeline = mainView->getTimelineController();
+            timeline.dispatch(SetZoomEvent{zoomBeforeZoomToSelection_->pixelsPerBeat});
+            timeline.dispatch(SetScrollPositionEvent{zoomBeforeZoomToSelection_->scrollX});
+            zoomBeforeZoomToSelection_.reset();
+            return true;
+        }
+
+        case zoomToFitWidth:
+            if (mainView == nullptr)
+                return false;
+            mainView->getTimelineController().dispatch(ResetZoomEvent{});
+            return true;
+
+        case editCursorEarlier:
+        case editCursorLater: {
+            if (mainView == nullptr)
+                return false;
+            auto& timeline = mainView->getTimelineController();
+            const auto& state = timeline.getState();
+            const double grid = GridConstants::computeGridInterval(
+                state.display.gridQuantize, state.zoom.horizontalZoom, state.tempo.beatsPerBar(),
+                state.tempo.signatureBeatLength(), 50);
+            if (grid <= 0.0)
+                return false;
+            // Snap to the grid first, so an off-grid marker lands on the next line.
+            const double here = state.playhead.editPositionBeats / grid;
+            const double step = info.commandID == editCursorLater ? std::floor(here + 1e-6) + 1.0
+                                                                  : std::ceil(here - 1e-6) - 1.0;
+            timeline.dispatch(SetEditPositionBeatsEvent{juce::jmax(0.0, step * grid)});
+            const double x = state.playhead.editPositionBeats * state.zoom.horizontalZoom +
+                             LayoutConfig::TIMELINE_LEFT_PADDING;
+            if (x < state.zoom.scrollX || x > state.zoom.scrollX + state.zoom.viewportWidth)
+                timeline.dispatch(ScrollToBeatEvent{state.playhead.editPositionBeats, true});
+            return true;
+        }
+#endif
 
         default:
             // Command-backed application/menu actions share the same callback
