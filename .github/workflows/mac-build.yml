@@ -11,6 +11,10 @@ name: Mac build
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac to build on, when GitHub has no macos-15 free (macos-26 is also Apple Silicon; an Intel runner builds an Intel app)
+        default: macos-15
   push:
     branches: [main]
   pull_request:
@@ -36,8 +40,10 @@ env:
 jobs:
   build-macos:
     # macos-15 is Apple Silicon. MAGDA's release uses it too: macos-14's Clang is too old.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 300
+    env:
+      ARCH: ${{ contains(inputs.runner, 'intel') && 'x86_64' || 'arm64' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,8 +59,16 @@ jobs:
           git -C third_party/faust submodule update --init --depth 1 libraries
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
+      # Homebrew has no ready-made Intel packages any more and builds them from source for hours,
+      # so an Intel runner takes Ninja from pip and builds without ccache.
       - name: Install build tools
-        run: brew install ninja ccache
+        run: |
+          if [ "$ARCH" = arm64 ]; then
+            brew install ninja ccache
+          else
+            python3 -m pip install --user --break-system-packages ninja
+            echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Cache keys
         id: keys
@@ -67,8 +81,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ccache
-          key: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
-          restore-keys: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-
+          key: ccache-macos-${{ env.ARCH }}-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-macos-${{ env.ARCH }}-${{ steps.keys.outputs.compiler }}-
 
       - name: Restore prebuilt Faust
         id: faust-cache
@@ -77,35 +91,34 @@ jobs:
           path: |
             third_party/faust/build/bin
             third_party/faust/build/lib
-          key: macos-arm64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
+          key: macos-${{ env.ARCH }}-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
 
       - name: Restore prebuilt Mutable Instruments modules
         id: mutable-cache
         uses: actions/cache@v4
         with:
           path: third_party/eurorack/build/lib
-          key: macos-arm64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
+          key: macos-${{ env.ARCH }}-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
 
       # Extras off, as in the plan: no local AI models and no AI sound search.
       - name: Configure
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_ARCHITECTURES=$ARCH \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            $(command -v ccache > /dev/null && echo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache) \
             ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
             ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build', github.workspace) || '' }}
 
       - name: Build
         run: |
-          ccache -z
+          command -v ccache > /dev/null && ccache -z
           cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(sysctl -n hw.ncpu)"
-          ccache -s
+          command -v ccache > /dev/null && ccache -s || true
 
       # Ad-hoc signature: Apple Silicon refuses to run a bundle whose signature broke when the
       # build copied the plug-in scanner into it.
@@ -118,8 +131,8 @@ jobs:
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           SHORT_SHA="$(git rev-parse --short HEAD)"
           hdiutil create -volname Disableton -srcfolder dmg -ov -format UDZO \
-            "Disableton-${SHORT_SHA}-mac-arm64.dmg"
-          echo "DMG=Disableton-${SHORT_SHA}-mac-arm64.dmg" >> "$GITHUB_ENV"
+            "Disableton-${SHORT_SHA}-mac-${ARCH}.dmg"
+          echo "DMG=Disableton-${SHORT_SHA}-mac-${ARCH}.dmg" >> "$GITHUB_ENV"
 
       # Opens the built app on the runner's screen and photographs it, for the play-test notes.
       # Best effort: a missing picture never fails the build.
