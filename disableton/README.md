@@ -16,7 +16,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/StartingSong.hpp` | Our starting song, built in each new project |
 | `include/disableton/Layout.hpp` | Where the panels sit, the default theme, scanning on launch |
 | `include/disableton/AbletonPlugins.hpp` | Finds the custom plug-in folders set in Ableton Live's preferences |
-| `include/disableton/Honeycomb.hpp` | The faint honeycomb behind the transport and device chain |
+| `include/disableton/Honeycomb.hpp` | The faint honeycomb behind the transport and device chain, drawn once and kept as a picture |
 | `assets/black-cat-splash.svg` | Our black cat on the splash screen and About box (eyes pulse on the beat) |
 | `assets/themes/wasp.json` | Our colour theme, Wasp: yellow on dark purple |
 | `assets/app_icon.png` | Blank placeholder icon (1024x1024) until our logo is ready |
@@ -62,7 +62,7 @@ app code.
 | `magda/daw/audio/plugins/compiled/MagdaBusCompressorCompiledPlugin.*`, `CompiledPluginRegistry.cpp`, `magda/daw/audio/CMakeLists.txt` | The Bus Compressor in the app's browser (Dynamics) |
 | `magda/daw/ui/components/chain/compiled/CompiledBusCompressorView.*`, `CompiledPluginPresentation.cpp`, `chain/CMakeLists.txt` | Its gain-reduction meter and knob pages |
 | `tests/dsp/test_bus_compressor.cpp` | Tests for the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls |
-| `magda/devices/faust/effects/HybridReverb.hpp`, `.cpp` | Our Hybrid Reverb: zero-latency convolution with nine synthesised spaces, an 8-line algorithmic reverb (size, decay, diffusion, damping, modulation, freeze), serial or parallel, ducking |
+| `magda/devices/faust/effects/HybridReverb.hpp`, `.cpp` | Our Hybrid Reverb: zero-latency convolution with nine synthesised spaces (direct head, then 256- and 2048-sample partitions), an 8-line algorithmic reverb (size, decay, diffusion, damping, modulation, freeze), serial or parallel, ducking |
 | `MagdaHybridReverbCompiledPlugin.*`, `CompiledHybridReverbView.*` (beside the Bus Compressor's) | The Hybrid Reverb in the browser (Reverb), its decay picture and knob pages |
 | `tests/dsp/test_hybrid_reverb.cpp` | Tests for the Hybrid Reverb; the Bitcrusher's new controls |
 | `magda/daw/audio/faust_dsp/compiled/distortion/magda_bitcrusher.dsp`, `magda/devices/faust/effects/Bitcrusher.*` | Bitcrusher: any rate (fractional clock), Jitter, Dither, Pre Filter, Warm curve |
@@ -107,7 +107,7 @@ app code.
 | `magda/daw/ui/themes/UserTheme.cpp`, `magda/daw/CMakeLists.txt` | The Wasp theme and black cat are built in |
 | `magda/daw/core/Config.cpp` (also) | Adds Live's custom plug-in folders; scans for new plug-ins on launch |
 | `magda/daw/engine/plugin_scanner_main.cpp`, `magda/daw/CMakeLists.txt` (also) | The plug-in scanner stays out of the Dock (`packaging/scanner-Info.plist`) |
-| `magda/daw/ui/dialogs/Mascot.cpp` | The black cat in place of MAGDA Lisa |
+| `magda/daw/ui/dialogs/Mascot.hpp`, `Mascot.cpp` | The black cat in place of MAGDA Lisa; her eye glow is blurred once and only repaints when it changes |
 | `magda/daw/ui/panels/TransportPanel.cpp`, `content/TrackChainContent.cpp` | Honeycomb background |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |

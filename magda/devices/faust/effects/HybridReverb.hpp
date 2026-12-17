@@ -18,31 +18,75 @@
 namespace magda::devices::faust {
 
 /**
+ * @brief One uniformly partitioned overlap-save stage of a convolver.
+ *
+ * It collects input in blocks of block(); at the end of each block it convolves the block with
+ * the partitions it is given and hands back block() samples of output. A stage that covers the
+ * impulse response from tap block() onwards is never late, because those samples are due from
+ * the next block on.
+ */
+class ConvolutionStage {
+  public:
+    /// Allocates for blocks of @p block samples and up to @p maxPartitions partitions.
+    void prepare(int block, int maxPartitions);
+    void reset();
+    int block() const {
+        return block_;
+    }
+    int spectrumValues() const {
+        return 2 * block_ + 2;
+    }
+    /**
+     * @brief Takes one input sample. At the end of a block, convolves it with @p partitions
+     *        spectra from @p spectra and returns the block's output; otherwise returns null.
+     */
+    const float* push(float input, const float* spectra, int partitions);
+
+  private:
+    int block_ = 0;
+    int maxPartitions_ = 0;
+    int filled_ = 0;
+    int fdlHead_ = 0;
+    sdk::RealFft fft_;
+    std::vector<float> frame_;  // previous block, current block
+    std::vector<float> fdl_;    // frequency-domain delay line: maxPartitions spectra
+    std::vector<float> accumulator_;
+    std::vector<float> timeOut_;
+};
+
+/**
  * @brief Zero-latency partitioned convolution of one channel.
  *
- * The first kBlock taps run directly in time; the rest run as uniform partitions of kBlock in
- * the frequency domain (overlap-save), computed at the end of each block for the next, so the
- * output is never late. The impulse responses are set as precomputed partition spectra, so
- * switching between them on the audio thread costs nothing.
+ * Three parts share the impulse response. The first kHead taps run directly in time. The taps up
+ * to kLargeBlock run as kSmallPartitions partitions of kSmallBlock in the frequency domain, and
+ * the rest as partitions of kLargeBlock. Each stage starts at its own block size, so the output is
+ * never late, and the long tail costs few large transforms instead of hundreds of small ones.
+ * The impulse responses are set as precomputed partition spectra, so switching between them on the
+ * audio thread costs nothing.
  */
 class PartitionedConvolver {
   public:
-    static constexpr int kBlock = 256;
-    static constexpr int kFftSize = 2 * kBlock;
-    static constexpr int kSpectrumValues = kFftSize + 2;
+    static constexpr int kHead = 256;
+    static constexpr int kSmallBlock = 256;
+    static constexpr int kLargeBlock = 2048;
+    static constexpr int kSmallPartitions = (kLargeBlock - kSmallBlock) / kSmallBlock;
+    static constexpr int kSmallSpectrum = 2 * kSmallBlock + 2;
+    static constexpr int kLargeSpectrum = 2 * kLargeBlock + 2;
 
     /// An impulse response ready to convolve: its head taps and its partitions' spectra.
     struct Kernel {
-        std::array<float, kBlock> head{};
-        int partitions = 0;          // after the head
-        std::vector<float> spectra;  // partitions * kSpectrumValues
+        std::array<float, kHead> head{};  // reversed: head[kHead - 1] is tap 0
+        int smallPartitions = 0;
+        std::vector<float> small;  // smallPartitions * kSmallSpectrum
+        int largePartitions = 0;
+        std::vector<float> large;  // largePartitions * kLargeSpectrum
     };
 
-    /// Prepares @p ir into @p kernel with @p fft (sized kFftSize). Allocates.
-    static void makeKernel(const std::vector<float>& ir, sdk::RealFft& fft, Kernel& kernel);
+    /// Prepares @p ir into @p kernel. Allocates.
+    static void makeKernel(const std::vector<float>& ir, Kernel& kernel);
 
-    /// Allocates room for kernels of up to @p maxPartitions partitions.
-    void prepare(int maxPartitions);
+    /// Allocates room for kernels of up to @p maxLargePartitions large partitions.
+    void prepare(int maxLargePartitions);
     void reset();
     /// The kernel to convolve with, or null for silence. Not owned.
     void setKernel(const Kernel* kernel) {
@@ -51,21 +95,18 @@ class PartitionedConvolver {
     float process(float input);
 
   private:
-    void endOfBlock();
+    static constexpr int kRing = 2 * kLargeBlock;  // a power of two above kLargeBlock
+
+    void addToRing(const float* block, int count);
 
     const Kernel* kernel_ = nullptr;
-    sdk::RealFft fft_;
-    // Twice kBlock of input history, written twice so the head's dot product is contiguous.
-    std::array<float, 2 * kBlock> history_{};
+    // Twice kHead of input history, written twice so the head's dot product is contiguous.
+    std::array<float, 2 * kHead> history_{};
     int historyPos_ = 0;
-    std::array<float, kFftSize> frame_{};  // previous block, current block
-    int filled_ = 0;
-    std::vector<float> fdl_;  // frequency-domain delay line: maxPartitions spectra
-    int fdlHead_ = 0;
-    int maxPartitions_ = 0;
-    std::array<float, kSpectrumValues> accumulator_{};
-    std::array<float, kFftSize> timeOut_{};
-    std::array<float, kBlock> tail_{};
+    ConvolutionStage small_;
+    ConvolutionStage large_;
+    std::array<float, kRing> ring_{};  // output due from the stages, by sample
+    int ringPos_ = 0;
 };
 
 /**

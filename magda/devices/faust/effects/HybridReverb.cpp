@@ -69,89 +69,161 @@ float flushDenormal(float x) {
 
 }  // namespace
 
-// ---- PartitionedConvolver -----------------------------------------------------------------
+// ---- ConvolutionStage ---------------------------------------------------------------------
 
-void PartitionedConvolver::makeKernel(const std::vector<float>& ir, sdk::RealFft& fft,
-                                      Kernel& kernel) {
-    kernel.head.fill(0.0f);
-    std::copy_n(ir.begin(), std::min<size_t>(ir.size(), kBlock), kernel.head.begin());
-    const int rest = std::max(0, static_cast<int>(ir.size()) - kBlock);
-    kernel.partitions = (rest + kBlock - 1) / kBlock;
-    kernel.spectra.assign(static_cast<size_t>(kernel.partitions) * kSpectrumValues, 0.0f);
-    std::array<float, kFftSize> segment{};
-    for (int p = 0; p < kernel.partitions; ++p) {
-        segment.fill(0.0f);
-        const size_t start = static_cast<size_t>(kBlock + p * kBlock);
-        const size_t count = std::min<size_t>(kBlock, ir.size() - start);
-        std::copy_n(ir.begin() + static_cast<std::ptrdiff_t>(start), count, segment.begin());
-        fft.forward(segment.data(),
-                    kernel.spectra.data() + static_cast<size_t>(p) * kSpectrumValues);
-    }
+void ConvolutionStage::prepare(int block, int maxPartitions) {
+    block_ = block;
+    maxPartitions_ = std::max(1, maxPartitions);
+    fft_.prepare(2 * block_);
+    frame_.assign(static_cast<size_t>(2 * block_), 0.0f);
+    fdl_.assign(static_cast<size_t>(maxPartitions_ * spectrumValues()), 0.0f);
+    accumulator_.assign(static_cast<size_t>(spectrumValues()), 0.0f);
+    timeOut_.assign(static_cast<size_t>(2 * block_), 0.0f);
+    reset();
 }
 
-void PartitionedConvolver::prepare(int maxPartitions) {
-    fft_.prepare(kFftSize);
-    maxPartitions_ = std::max(1, maxPartitions);
-    fdl_.assign(static_cast<size_t>(maxPartitions_) * kSpectrumValues, 0.0f);
+void ConvolutionStage::reset() {
+    std::fill(frame_.begin(), frame_.end(), 0.0f);
+    std::fill(fdl_.begin(), fdl_.end(), 0.0f);
+    filled_ = 0;
+    fdlHead_ = 0;
+}
+
+const float* ConvolutionStage::push(float input, const float* spectra, int partitions) {
+    if (block_ == 0)
+        return nullptr;
+    frame_[static_cast<size_t>(block_ + filled_)] = input;
+    if (++filled_ < block_)
+        return nullptr;
+    filled_ = 0;
+
+    // The newest block's spectrum joins the delay line, so a kernel switch finds it full.
+    const int values = spectrumValues();
+    fdlHead_ = (fdlHead_ + 1) % maxPartitions_;
+    fft_.forward(frame_.data(), fdl_.data() + static_cast<size_t>(fdlHead_ * values));
+    std::copy_n(frame_.begin() + block_, block_, frame_.begin());
+
+    partitions = std::min(partitions, maxPartitions_);
+    if (spectra == nullptr || partitions <= 0)
+        return nullptr;
+
+    std::fill(accumulator_.begin(), accumulator_.end(), 0.0f);
+    float* acc = accumulator_.data();
+    for (int p = 0; p < partitions; ++p) {
+        const int slot = (fdlHead_ - p + maxPartitions_) % maxPartitions_;
+        const float* x = fdl_.data() + static_cast<size_t>(slot * values);
+        const float* h = spectra + static_cast<size_t>(p * values);
+        for (int i = 0; i < values; i += 2) {
+            acc[i] += x[i] * h[i] - x[i + 1] * h[i + 1];
+            acc[i + 1] += x[i] * h[i + 1] + x[i + 1] * h[i];
+        }
+    }
+    fft_.inverse(acc, timeOut_.data());
+    return timeOut_.data() + block_;
+}
+
+// ---- PartitionedConvolver -----------------------------------------------------------------
+
+namespace {
+
+/// The spectra of @p count partitions of @p block taps of @p ir, from tap @p first on.
+std::vector<float> partitionSpectra(const std::vector<float>& ir, size_t first, int block,
+                                    int count) {
+    const int values = 2 * block + 2;
+    std::vector<float> spectra(static_cast<size_t>(count * values), 0.0f);
+    if (count <= 0)
+        return spectra;
+    sdk::RealFft fft;
+    fft.prepare(2 * block);
+    std::vector<float> segment(static_cast<size_t>(2 * block), 0.0f);
+    for (int p = 0; p < count; ++p) {
+        std::fill(segment.begin(), segment.end(), 0.0f);
+        const size_t start = first + static_cast<size_t>(p * block);
+        if (start < ir.size()) {
+            const size_t n = std::min<size_t>(static_cast<size_t>(block), ir.size() - start);
+            std::copy_n(ir.begin() + static_cast<std::ptrdiff_t>(start), n, segment.begin());
+        }
+        fft.forward(segment.data(), spectra.data() + static_cast<size_t>(p * values));
+    }
+    return spectra;
+}
+
+}  // namespace
+
+void PartitionedConvolver::makeKernel(const std::vector<float>& ir, Kernel& kernel) {
+    kernel.head.fill(0.0f);
+    const int headTaps = static_cast<int>(std::min<size_t>(ir.size(), kHead));
+    for (int t = 0; t < headTaps; ++t)
+        kernel.head[static_cast<size_t>(kHead - 1 - t)] = ir[static_cast<size_t>(t)];
+
+    const auto partitionsFrom = [&ir](size_t first, int block) {
+        return ir.size() > first
+                   ? static_cast<int>((ir.size() - first + static_cast<size_t>(block) - 1) /
+                                      static_cast<size_t>(block))
+                   : 0;
+    };
+    kernel.smallPartitions = std::min(kSmallPartitions, partitionsFrom(kHead, kSmallBlock));
+    kernel.small = partitionSpectra(ir, kHead, kSmallBlock, kernel.smallPartitions);
+    kernel.largePartitions = partitionsFrom(kLargeBlock, kLargeBlock);
+    kernel.large = partitionSpectra(ir, kLargeBlock, kLargeBlock, kernel.largePartitions);
+}
+
+void PartitionedConvolver::prepare(int maxLargePartitions) {
+    small_.prepare(kSmallBlock, kSmallPartitions);
+    large_.prepare(kLargeBlock, maxLargePartitions);
     reset();
 }
 
 void PartitionedConvolver::reset() {
     history_.fill(0.0f);
     historyPos_ = 0;
-    frame_.fill(0.0f);
-    filled_ = 0;
-    std::fill(fdl_.begin(), fdl_.end(), 0.0f);
-    fdlHead_ = 0;
-    tail_.fill(0.0f);
+    small_.reset();
+    large_.reset();
+    ring_.fill(0.0f);
+    ringPos_ = 0;
+}
+
+void PartitionedConvolver::addToRing(const float* block, int count) {
+    // Due from the next sample on.
+    for (int i = 0; i < count; ++i)
+        ring_[static_cast<size_t>((ringPos_ + 1 + i) & (kRing - 1))] += block[i];
 }
 
 float PartitionedConvolver::process(float input) {
     history_[static_cast<size_t>(historyPos_)] = input;
-    history_[static_cast<size_t>(historyPos_ + kBlock)] = input;
+    history_[static_cast<size_t>(historyPos_ + kHead)] = input;
 
     float out = 0.0f;
     if (kernel_ != nullptr) {
-        // Newest sample at historyPos_ + kBlock, oldest of the window at historyPos_ + 1.
-        const float* newest = history_.data() + historyPos_ + kBlock;
-        for (int t = 0; t < kBlock; ++t)
-            out += kernel_->head[static_cast<size_t>(t)] * newest[-t];
-        out += tail_[static_cast<size_t>(filled_)];
+        // Oldest of the window at historyPos_ + 1, newest at historyPos_ + kHead; the head is
+        // stored reversed to match. Eight sums let the compiler use vector registers.
+        const float* window = history_.data() + historyPos_ + 1;
+        const float* head = kernel_->head.data();
+        std::array<float, 8> sums{};
+        for (int t = 0; t < kHead; t += 8)
+            for (int j = 0; j < 8; ++j)
+                sums[static_cast<size_t>(j)] += head[t + j] * window[t + j];
+        out = ((sums[0] + sums[1]) + (sums[2] + sums[3])) +
+              ((sums[4] + sums[5]) + (sums[6] + sums[7]));
     }
-    historyPos_ = (historyPos_ + 1) % kBlock;
+    historyPos_ = (historyPos_ + 1) % kHead;
 
-    frame_[static_cast<size_t>(kBlock + filled_)] = input;
-    if (++filled_ == kBlock) {
-        endOfBlock();
-        filled_ = 0;
-    }
+    auto& due = ring_[static_cast<size_t>(ringPos_)];
+    if (kernel_ != nullptr)
+        out += due;
+    due = 0.0f;
+
+    const float* smallSpectra = kernel_ != nullptr ? kernel_->small.data() : nullptr;
+    const float* largeSpectra = kernel_ != nullptr ? kernel_->large.data() : nullptr;
+    if (const auto* block =
+            small_.push(input, smallSpectra, kernel_ != nullptr ? kernel_->smallPartitions : 0))
+        addToRing(block, kSmallBlock);
+    if (const auto* block =
+            large_.push(input, largeSpectra, kernel_ != nullptr ? kernel_->largePartitions : 0))
+        addToRing(block, kLargeBlock);
+
+    ringPos_ = (ringPos_ + 1) & (kRing - 1);
     return out;
-}
-
-void PartitionedConvolver::endOfBlock() {
-    if (fdl_.empty())
-        return;
-    fdlHead_ = (fdlHead_ + 1) % maxPartitions_;
-    float* newest = fdl_.data() + static_cast<size_t>(fdlHead_) * kSpectrumValues;
-    fft_.forward(frame_.data(), newest);
-
-    tail_.fill(0.0f);
-    if (kernel_ != nullptr && kernel_->partitions > 0) {
-        accumulator_.fill(0.0f);
-        const int partitions = std::min(kernel_->partitions, maxPartitions_);
-        for (int p = 0; p < partitions; ++p) {
-            const int slot = (fdlHead_ - p + maxPartitions_) % maxPartitions_;
-            const float* x = fdl_.data() + static_cast<size_t>(slot) * kSpectrumValues;
-            const float* h = kernel_->spectra.data() + static_cast<size_t>(p) * kSpectrumValues;
-            for (int i = 0; i < kSpectrumValues; i += 2) {
-                accumulator_[static_cast<size_t>(i)] += x[i] * h[i] - x[i + 1] * h[i + 1];
-                accumulator_[static_cast<size_t>(i + 1)] += x[i] * h[i + 1] + x[i + 1] * h[i];
-            }
-        }
-        fft_.inverse(accumulator_.data(), timeOut_.data());
-        std::copy_n(timeOut_.begin() + kBlock, kBlock, tail_.begin());
-    }
-    std::copy_n(frame_.begin() + kBlock, kBlock, frame_.begin());
 }
 
 // ---- FdnReverb ----------------------------------------------------------------------------
@@ -299,7 +371,7 @@ std::vector<float> HybridReverb::synthesiseSpace(const Space& space, int channel
                                                  double sampleRate) {
     const auto rate = static_cast<float>(sampleRate);
     const int length =
-        std::max(PartitionedConvolver::kBlock, static_cast<int>(space.seconds * rate));
+        std::max(PartitionedConvolver::kHead, static_cast<int>(space.seconds * rate));
     std::vector<float> ir(static_cast<size_t>(length), 0.0f);
     XorShift random{seedOf(space.name, channel)};
 
@@ -447,16 +519,14 @@ float HybridReverb::real(int slot) const {
 
 void HybridReverb::onPrepare(double sampleRate, int) {
     if (sampleRate != preparedRate_) {
-        sdk::RealFft fft;
-        fft.prepare(PartitionedConvolver::kFftSize);
         kernels_.assign(spaces().size(), {});
         int maxPartitions = 1;
         for (size_t s = 0; s < spaces().size(); ++s)
             for (int c = 0; c < 2; ++c) {
                 auto& kernel = kernels_[s][static_cast<size_t>(c)];
-                PartitionedConvolver::makeKernel(synthesiseSpace(spaces()[s], c, sampleRate), fft,
+                PartitionedConvolver::makeKernel(synthesiseSpace(spaces()[s], c, sampleRate),
                                                  kernel);
-                maxPartitions = std::max(maxPartitions, kernel.partitions);
+                maxPartitions = std::max(maxPartitions, kernel.largePartitions);
             }
         for (auto& convolver : convolvers_)
             convolver.prepare(maxPartitions);

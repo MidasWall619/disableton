@@ -64,9 +64,10 @@ std::unique_ptr<HybridReverb> makeReverb() {
 
 }  // namespace
 
-TEST_CASE("The partitioned convolver matches direct convolution with no delay",
-          "[disableton][hybrid_reverb]") {
-    std::vector<float> ir(3000);
+namespace {
+/// The worst difference between the convolver and direct convolution, for an @p irLength IR.
+float worstConvolverError(size_t irLength, size_t inputLength) {
+    std::vector<float> ir(irLength);
     std::uint32_t seed = 12345;
     const auto random = [&seed] {
         seed = seed * 1664525u + 1013904223u;
@@ -74,16 +75,14 @@ TEST_CASE("The partitioned convolver matches direct convolution with no delay",
     };
     for (auto& v : ir)
         v = random() * std::exp(-static_cast<float>(&v - ir.data()) / 800.0f);
-    std::vector<float> input(5000);
+    std::vector<float> input(inputLength);
     for (auto& v : input)
         v = random();
 
-    magda::sdk::RealFft fft;
-    fft.prepare(PartitionedConvolver::kFftSize);
     PartitionedConvolver::Kernel kernel;
-    PartitionedConvolver::makeKernel(ir, fft, kernel);
+    PartitionedConvolver::makeKernel(ir, kernel);
     PartitionedConvolver convolver;
-    convolver.prepare(kernel.partitions);
+    convolver.prepare(kernel.largePartitions);
     convolver.setKernel(&kernel);
 
     float worst = 0.0f;
@@ -94,7 +93,16 @@ TEST_CASE("The partitioned convolver matches direct convolution with no delay",
             expected += static_cast<double>(ir[t]) * input[n - t];
         worst = std::max(worst, std::abs(got - static_cast<float>(expected)));
     }
-    CHECK(worst < 1.0e-4f);
+    return worst;
+}
+}  // namespace
+
+TEST_CASE("The partitioned convolver matches direct convolution with no delay",
+          "[disableton][hybrid_reverb]") {
+    // Head and small partitions only.
+    CHECK(worstConvolverError(1500, 5000) < 1.0e-4f);
+    // All three parts, the large partitions included.
+    CHECK(worstConvolverError(9000, 14000) < 1.0e-4f);
 }
 
 TEST_CASE("The algorithmic reverb decays by 60 dB over its decay time",

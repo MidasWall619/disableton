@@ -57,6 +57,10 @@ class Mascot : public juce::Component {
     int ringGlow_ = 1;
     juce::Rectangle<int> ringArea_;
     float level_ = 0.0f;
+#if DISABLETON  // The ring's glow is blurred once and faded with the beat, not blurred each frame
+    mutable juce::Image glow_;
+    mutable juce::Colour glowColour_;
+#endif
 
     Layer artLayer_{[this](juce::Graphics& g) { paintArt(g); }, true};
     Layer ringLayer_{[this](juce::Graphics& g) { paintRing(g); }, false};
