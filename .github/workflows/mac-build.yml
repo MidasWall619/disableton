@@ -172,6 +172,9 @@ jobs:
           First launch only: System Settings > Privacy & Security > Open Anyway."
           if gh release view mac-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload mac-latest Disableton.dmg --clobber --repo "$GITHUB_REPOSITORY"
+            for shot in screenshots/*.png; do
+              [ -f "$shot" ] && gh release upload mac-latest "$shot" --clobber --repo "$GITHUB_REPOSITORY"
+            done
             gh release edit mac-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
           else
             gh release create mac-latest Disableton.dmg --repo "$GITHUB_REPOSITORY" \
