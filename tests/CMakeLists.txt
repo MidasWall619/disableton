@@ -752,6 +752,8 @@ set(TEST_SOURCES
     list(APPEND TEST_SOURCES dsp/test_spectral_tools.cpp)
     list(APPEND TEST_SOURCES dsp/test_resonators.cpp)
     list(APPEND TEST_SOURCES dsp/test_tuner.cpp)
+    list(APPEND TEST_SOURCES dsp/test_wavetable.cpp)
+    list(APPEND TEST_SOURCES dsp/test_string.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)

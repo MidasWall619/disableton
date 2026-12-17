@@ -53,6 +53,9 @@ add_library(magda_portable_devices STATIC
     spectral/SpectralFx.cpp
     spectral/Stft.cpp
     spectral/SpectralTools.cpp  # DISABLETON
+    synth/SynthCommon.cpp  # DISABLETON
+    synth/String.cpp  # DISABLETON
+    synth/Wavetable.cpp  # DISABLETON
     tone/ToneGenerator.cpp)
 target_include_directories(magda_portable_devices PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 target_include_directories(magda_portable_devices SYSTEM PUBLIC

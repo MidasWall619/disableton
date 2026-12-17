@@ -27,6 +27,7 @@
 #include "plugins/SpectralToolPlugins.hpp"  // DISABLETON
 #include "plugins/SpectrumAnalyzerPlugin.hpp"
 #include "plugins/StepSequencerPlugin.hpp"
+#include "plugins/SynthPlugins.hpp"  // DISABLETON
 #include "plugins/ToneGeneratorPlugin.hpp"
 #include "plugins/compiled/CompiledPluginRegistry.hpp"
 #include "plugins/mutable/MutableCloudsPlugin.hpp"
@@ -410,6 +411,29 @@ void registerNativeDevices(InternalPluginRegistry& registry) {
                    .showInBrowser = true,
                    .isInstrument = true,
                    .createDevice = createDevice<KeysPlugin>});
+    // DISABLETON: our wavetable synth and modelled string.
+    add(registry,
+        {.pluginId = WavetablePlugin::xmlTypeName,
+         .displayName = "Wavetable",
+         .browserCategory = "Synth",
+         .description = "Two oscillators that sweep through tables of waveforms (Basic, Pulse, "
+                        "Sync, Fold, FM, Vowel, Harmonics, Organ, Digital, Noise), with unison, a "
+                        "sub and noise, a filter, amp and mod envelopes, and an LFO.",
+         .createMode = InternalPluginCreateMode::FreshValueTree,
+         .showInBrowser = true,
+         .isInstrument = true,
+         .createDevice = createDevice<WavetablePlugin>});
+    add(registry,
+        {.pluginId = StringPlugin::xmlTypeName,
+         .displayName = "String",
+         .browserCategory = "Synth",
+         .description = "A modelled string, plucked, picked, hammered, bowed or struck by a "
+                        "mallet, with stiffness, damping and a guitar, violin, cello, piano or "
+                        "box body.",
+         .createMode = InternalPluginCreateMode::FreshValueTree,
+         .showInBrowser = true,
+         .isInstrument = true,
+         .createDevice = createDevice<StringPlugin>});
     add(registry,
         {.pluginId = MutableElementsPlugin::xmlTypeName,
          .displayName = "Materia",

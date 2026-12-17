@@ -18,6 +18,32 @@ NAMESPACE = uuid.UUID("6f1c5e1a-3d0b-4c8e-9a51-d15ab1e70000")
 
 # Device folder (the device's name in the app), plugin id, then each preset's controls by the
 # parameter's name in the app. Discrete controls take the choice's position, from 0.
+# Instruments list every control, so a preset sounds the same whatever was loaded before it.
+WAVETABLE = {
+    "Osc1 Table": 0, "Osc1 Position": 60, "Osc1 Octave": 0, "Osc1 Semi": 0, "Osc1 Detune": 0,
+    "Osc1 Level": 80, "Osc2 Table": 1, "Osc2 Position": 0, "Osc2 Octave": 0, "Osc2 Semi": 0,
+    "Osc2 Detune": 7, "Osc2 Level": 0, "Sub Level": 0, "Noise Level": 0, "Unison": 0,
+    "Unison Detune": 12, "Unison Spread": 60, "Filter Type": 1, "Cutoff": 6000, "Resonance": 15,
+    "Drive": 0, "Key Track": 50, "Amp Attack": 3, "Amp Decay": 600, "Amp Sustain": 80,
+    "Amp Release": 250, "Mod Attack": 5, "Mod Decay": 800, "Mod Sustain": 0, "Mod Release": 400,
+    "Env Position": 0, "Env Cutoff": 0, "LFO Shape": 0, "LFO Rate": 2, "LFO Position": 0,
+    "LFO Cutoff": 0, "LFO Pitch": 0, "Velocity": 50, "Glide": 0, "Volume": -6,
+}
+STRING = {
+    "Exciter": 0, "Strike Point": 18, "Exciter Tone": 55, "Force": 50, "Decay": 4, "Damping": 30,
+    "Stiffness": 0, "Release": 150, "Body": 1, "Body Mix": 50, "Vibrato": 0, "Vibrato Rate": 5,
+    "Velocity": 60, "Tune": 0, "Width": 50, "Volume": -6,
+}
+
+
+def wavetable(**changes):
+    return {**WAVETABLE, **{k.replace("_", " "): v for k, v in changes.items()}}
+
+
+def string(**changes):
+    return {**STRING, **{k.replace("_", " "): v for k, v in changes.items()}}
+
+
 PRESETS = {
     ("Compressor", "magda_compressor"): {
         # Disableton's own tunings. Engine: 0 Clean, 1 Glue. Detector: 0 Peak, 1 RMS.
@@ -303,6 +329,85 @@ PRESETS = {
         "Octave Shimmer": {"Note": 60, "Chord": 1, "Decay": 4.0, "Bright": 0.95, "Mix": 0.3},
         "Bluesy Seventh": {"Note": 43, "Chord": 8, "Decay": 2.5, "Bright": 0.6, "Mix": 0.4},
         "Gamelan": {"Note": 55, "Chord": 9, "Decay": 3.5, "Bright": 0.85, "Spread": 0.8, "Mix": 0.5},
+    },
+    ("Wavetable", "magda_wavetable"): {
+        # Tables: 0 Basic (sine, triangle, saw, square along Position), 1 Pulse, 2 Sync, 3 Fold,
+        # 4 FM, 5 Vowel, 6 Harmonics, 7 Organ, 8 Digital, 9 Noise. Unison: 0..5 = 1, 2, 3, 4, 6, 8.
+        # Filter Type: 0 Low 12, 1 Low 24, 2 Band, 3 High, 4 Notch. LFO Shape: 0 Sine .. 4 Random.
+        "Big Saw Lead": wavetable(Osc1_Position=66, Osc2_Table=0, Osc2_Position=66, Osc2_Level=60,
+                                 Osc2_Detune=9, Unison=5, Unison_Detune=18, Unison_Spread=80,
+                                 Cutoff=9000, Resonance=10, Amp_Decay=400, Amp_Sustain=85,
+                                 Amp_Release=300, Glide=40),
+        "Warm Pad": wavetable(Osc1_Table=5, Osc1_Position=20, Osc2_Table=0, Osc2_Position=33,
+                              Osc2_Level=50, Osc2_Octave=-1, Unison=3, Unison_Detune=10,
+                              Cutoff=2500, Amp_Attack=900, Amp_Decay=2000, Amp_Release=1800,
+                              LFO_Rate=0.2, LFO_Position=30),
+        "Vowel Sweep": wavetable(Osc1_Table=5, Osc1_Position=0, Env_Position=100, Mod_Attack=3000,
+                                 Mod_Decay=5000, Mod_Sustain=50, Mod_Release=2000, Cutoff=8000,
+                                 Amp_Attack=600, Amp_Release=2000),
+        "Sync Lead": wavetable(Osc1_Table=2, Osc1_Position=20, Env_Position=70, Mod_Decay=600,
+                               Cutoff=12000, Glide=60, Amp_Sustain=90),
+        "Fold Bass": wavetable(Osc1_Table=3, Osc1_Position=25, Osc1_Octave=-1, Sub_Level=50,
+                               Cutoff=600, Resonance=30, Env_Cutoff=3, Mod_Decay=250,
+                               Amp_Sustain=100, Amp_Release=80, Key_Track=20),
+        "FM Bell": wavetable(Osc1_Table=4, Osc1_Position=70, Osc2_Table=4, Osc2_Position=40,
+                             Osc2_Octave=1, Osc2_Level=30, Env_Position=-70, Mod_Decay=1500,
+                             Cutoff=15000, Amp_Attack=1, Amp_Decay=3000, Amp_Sustain=0,
+                             Amp_Release=2000),
+        "Drawbar Organ": wavetable(Osc1_Table=7, Osc1_Position=66, Cutoff=12000, Amp_Attack=5,
+                                   Amp_Decay=10, Amp_Sustain=100, Amp_Release=60, LFO_Rate=6,
+                                   LFO_Pitch=8),
+        "Digital Pluck": wavetable(Osc1_Table=8, Osc1_Position=40, Cutoff=3000, Env_Cutoff=3,
+                                   Mod_Decay=200, Amp_Decay=350, Amp_Sustain=0, Amp_Release=200),
+        "Pulse Bass": wavetable(Osc1_Table=1, Osc1_Position=30, Osc1_Octave=-1, Cutoff=400,
+                                Resonance=40, Env_Cutoff=4, Mod_Decay=180, Drive=6,
+                                Amp_Sustain=90, Amp_Release=60, Key_Track=20),
+        "Harmonic Choir": wavetable(Osc1_Table=6, Osc1_Position=30, Osc2_Table=5, Osc2_Position=50,
+                                    Osc2_Level=50, Unison=2, LFO_Rate=0.3, LFO_Position=25,
+                                    Amp_Attack=1200, Amp_Release=2500),
+        "Noise Wind": wavetable(Osc1_Table=9, Osc1_Position=50, Osc1_Level=40, Noise_Level=30,
+                                Filter_Type=2, Cutoff=1200, Resonance=70, LFO_Rate=0.15,
+                                LFO_Cutoff=2, Amp_Attack=2000, Amp_Release=3000),
+        "Wobble Bass": wavetable(Osc1_Position=66, Osc1_Octave=-1, Sub_Level=60, Cutoff=300,
+                                 Resonance=50, LFO_Shape=1, LFO_Rate=3, LFO_Cutoff=3, Drive=9,
+                                 Amp_Sustain=100, Amp_Release=80, Key_Track=0),
+        "Soft Keys": wavetable(Osc1_Position=20, Osc2_Table=7, Osc2_Position=0, Osc2_Level=40,
+                               Osc2_Octave=1, Cutoff=4000, Amp_Decay=1500, Amp_Sustain=30,
+                               Amp_Release=400, Velocity=80),
+        "Hollow Square": wavetable(Osc1_Position=100, Filter_Type=0, Cutoff=5000, LFO_Rate=5.5,
+                                   LFO_Pitch=15, Glide=80, Amp_Sustain=90),
+        "Brass Stab": wavetable(Osc1_Position=66, Osc2_Table=0, Osc2_Position=66, Osc2_Level=70,
+                                Osc2_Detune=6, Cutoff=800, Env_Cutoff=4, Mod_Attack=40,
+                                Mod_Decay=300, Mod_Sustain=30, Amp_Attack=20, Amp_Release=150),
+        "Arp Pluck": wavetable(Osc1_Table=1, Osc1_Position=60, Cutoff=2000, Resonance=35,
+                               Env_Cutoff=3.5, Mod_Decay=120, Amp_Decay=220, Amp_Sustain=0,
+                               Amp_Release=150),
+    },
+    ("String", "magda_string"): {
+        # Exciter: 0 Pluck, 1 Pick, 2 Hammer, 3 Bow, 4 Mallet.
+        # Body: 0 None, 1 Guitar, 2 Violin, 3 Cello, 4 Piano, 5 Box.
+        "Nylon Guitar": string(Exciter_Tone=40, Decay=3, Damping=45, Strike_Point=20),
+        "Steel Guitar": string(Exciter=1, Exciter_Tone=75, Decay=6, Damping=15, Stiffness=10,
+                               Strike_Point=12),
+        "Harp": string(Exciter_Tone=50, Decay=5, Damping=35, Strike_Point=40, Body=5,
+                       Body_Mix=30, Width=80),
+        "Koto": string(Exciter=1, Exciter_Tone=85, Decay=2.5, Damping=10, Strike_Point=8, Body=5,
+                       Body_Mix=60, Vibrato=10),
+        "Upright Piano": string(Exciter=2, Exciter_Tone=60, Decay=8, Damping=20, Stiffness=35,
+                                Strike_Point=12, Body=4, Body_Mix=50, Release=250),
+        "Dulcimer": string(Exciter=2, Exciter_Tone=85, Decay=6, Damping=10, Stiffness=20,
+                           Strike_Point=10, Body=5, Body_Mix=40),
+        "Violin": string(Exciter=3, Exciter_Tone=60, Force=60, Decay=4, Damping=25, Body=2,
+                         Body_Mix=70, Vibrato=18, Vibrato_Rate=5.5, Release=200),
+        "Cello": string(Exciter=3, Exciter_Tone=45, Force=65, Decay=6, Damping=30, Body=3,
+                        Body_Mix=70, Vibrato=14, Vibrato_Rate=5, Release=300),
+        "Bowed Drone": string(Exciter=3, Exciter_Tone=30, Force=80, Decay=12, Damping=40,
+                              Body=5, Body_Mix=50, Release=1500, Width=80),
+        "Mallet Strings": string(Exciter=4, Exciter_Tone=50, Decay=5, Damping=40, Stiffness=40,
+                                 Body=5, Body_Mix=60),
+        "Muted Pluck": string(Exciter=1, Exciter_Tone=60, Decay=0.4, Damping=60, Release=60),
+        "Bass Pluck": string(Exciter_Tone=35, Decay=3, Damping=55, Strike_Point=25, Body=3,
+                             Body_Mix=40),
     },
 }
 
