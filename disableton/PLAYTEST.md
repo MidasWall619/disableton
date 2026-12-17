@@ -10,6 +10,19 @@ No coding needed. You need your Mac, your GitHub login, and about an hour.
 2. Double-click `Disableton.dmg`. In the window that opens, drag **Disableton** onto the
    **Applications** folder. If it asks, choose **Replace**.
 
+**On Windows 10 or 11:** download
+https://github.com/MidasWall619/disableton/releases/download/windows-latest/Disableton-windows-x64.zip
+instead. Unzip it, open the folder inside, and double-click `Disableton.exe`.
+If Windows says it protected your PC, click **More info**, then **Run anyway**. If it
+complains about a missing `MSVCP140.dll`, run `vc_redist.x64.exe` from the same folder once.
+Windows XP, 7 and 8 can't run it.
+
+**On Linux:** download
+https://github.com/MidasWall619/disableton/releases/download/linux-latest/Disableton-linux-x64.AppImage
+Right-click the `.AppImage` file, tick "Allow executing as program" (or run
+`chmod +x` on it), then double-click it. Needs a 64-bit Linux from 2024 or newer,
+such as Ubuntu 24.04 or Linux Mint 22.
+
 ## 2. Open it the first time
 
 The app isn't signed with an Apple developer certificate yet, so your Mac asks once.

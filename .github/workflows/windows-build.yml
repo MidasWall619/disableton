@@ -1,0 +1,210 @@
+# Builds Disableton for 64-bit Windows 10 and 11 and uploads it as a downloadable .zip: unzip
+# anywhere and run Disableton.exe. Windows 10 is the floor: JUCE needs 10 (version 1607) and
+# the code needs C++23, so older Windows, XP included, cannot run it. See disableton/PLAYTEST.md.
+#
+# Runs on pull requests, on every push to main, and when someone presses "Run workflow".
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+# Write access lets each build replace the download on the repository's Releases page.
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build
+  VCPKG_COMMIT: a0b1c8d3a477c1cb4813d8e127a56961707ca42b
+  CCACHE_DIR: ${{ github.workspace }}\.ccache
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPILERCHECK: content
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - name: Keep line endings as committed
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      # As on Mac and Linux, plus Steinberg's ASIO SDK (GPL-3.0) for low-latency audio cards.
+      - name: Fetch submodules
+        shell: bash
+        run: |
+          for path in third_party/JUCE third_party/juce-llm third_party/faust \
+                      third_party/eurorack third_party/magda-sdk third_party/link \
+                      third_party/ara_sdk/ARA_API third_party/ara_sdk/ARA_Library \
+                      third_party/asiosdk; do
+            git submodule update --init --depth 1 "$path" || git submodule update --init "$path"
+          done
+          git -C third_party/faust submodule update --init --depth 1 libraries
+          git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
+
+      - name: Set up the Visual Studio compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install ccache
+        shell: powershell
+        run: |
+          choco install ccache --no-progress -y
+          ccache --version
+
+      # libxml2 is the one library Windows lacks; vcpkg builds it, and the cache keeps that build.
+      - name: Restore vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-binary-cache
+          key: vcpkg-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: Set up vcpkg and libxml2
+        shell: powershell
+        run: |
+          $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          $binCache  = Join-Path $env:GITHUB_WORKSPACE '.vcpkg-binary-cache'
+          git clone https://github.com/microsoft/vcpkg.git $vcpkgRoot
+          git -C $vcpkgRoot checkout $env:VCPKG_COMMIT
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force -Path $binCache | Out-Null
+          $env:VCPKG_DEFAULT_BINARY_CACHE = $binCache
+          & "$vcpkgRoot\vcpkg.exe" install --triplet x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Cache keys
+        id: keys
+        shell: bash
+        run: |
+          echo "faust_sha=$(git -C third_party/faust rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "eurorack_sha=$(git -C third_party/eurorack rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "compiler=${VCToolsVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+      # Saved even when a later step fails, so a retry doesn't recompile everything.
+      - name: Restore compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-windows-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-windows-x64-${{ steps.keys.outputs.compiler }}-
+
+      - name: Restore prebuilt Faust
+        id: faust-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/faust/build/bin
+            third_party/faust/build/lib
+          key: windows-x64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      - name: Restore prebuilt Mutable Instruments modules
+        id: mutable-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/eurorack/build/lib
+          key: windows-x64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
+
+      - name: Configure
+        shell: powershell
+        run: |
+          cmake -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_SYSTEM_PROCESSOR=x64 `
+            -DMAGDA_BUILD_TESTS=OFF `
+            -DMAGDA_LOCAL_LLM=OFF `
+            -DMAGDA_HAVE_CLAP=OFF `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache `
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache `
+            ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('"-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build"', github.workspace) || '' }} `
+            ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('"-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build"', github.workspace) || '' }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build
+        id: build
+        shell: powershell
+        run: |
+          ccache -z
+          cmake --build build --target magda_plugin_scanner magda_daw_app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ccache -s
+
+      - name: Save compile cache
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-windows-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+
+      # The zip holds everything the build placed next to Disableton.exe (DLLs, sounds, presets,
+      # translations...), the plug-in scanner, and Microsoft's C++ runtime installer for PCs
+      # that lack it.
+      - name: Package zip
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem -Path build -Recurse -Filter "Disableton.exe" |
+                 Where-Object { $_.FullName -like "*magda_daw_app_artefacts*" } | Select-Object -First 1
+          if (-not $exe) { Write-Error "Disableton.exe not found"; exit 1 }
+          $scanner = Get-ChildItem -Path build -Recurse -Filter "magda_plugin_scanner.exe" | Select-Object -First 1
+          if (-not $scanner) { Write-Error "magda_plugin_scanner.exe not found"; exit 1 }
+
+          $stage = Join-Path $env:RUNNER_TEMP "Disableton"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Recurse "$($exe.DirectoryName)\*" $stage
+          Copy-Item $scanner.FullName $stage -Force
+          Get-ChildItem $stage -Recurse -Include *.pdb,*.ilk,*.exp,*.lib | Remove-Item -Force
+          if (-not (Test-Path "$stage\lang\en.json")) { Write-Error "lang/ missing"; exit 1 }
+          if (-not (Test-Path "$stage\libxml2.dll")) { Write-Error "libxml2.dll missing"; exit 1 }
+          Copy-Item (Join-Path $env:VCToolsRedistDir "vc_redist.x64.exe") $stage
+
+          $zip = "Disableton-$(git rev-parse --short HEAD)-windows-x64.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip
+          Get-Item $zip
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-windows
+          path: ${{ env.ZIP }}
+          retention-days: 30
+          if-no-files-found: error
+
+      # One fixed download link that always gets the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/windows-latest/Disableton-windows-x64.zip
+      - name: Publish as the latest Windows release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp "$ZIP" Disableton-windows-x64.zip
+          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+
+          Install: unzip, open the Disableton folder, double-click Disableton.exe.
+          Windows 10 or 11, 64-bit. If SmartScreen warns: More info > Run anyway."
+          if gh release view windows-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload windows-latest Disableton-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit windows-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create windows-latest Disableton-windows-x64.zip --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILT_FROM" --title "Disableton for Windows (latest build)" \
+              --notes "$NOTES" --latest=false
+          fi
