@@ -23,9 +23,11 @@
 #include "devices/faust/effects/GrainDelay.hpp"
 #include "devices/faust/effects/Grit.hpp"
 #include "devices/faust/effects/HybridReverb.hpp"  // DISABLETON
+#include "devices/faust/effects/KitBus.hpp"        // DISABLETON
 #include "devices/faust/effects/Limiter.hpp"
 #include "devices/faust/effects/Mod.hpp"
 #include "devices/faust/effects/Multiband.hpp"
+#include "devices/faust/effects/Overdrive.hpp"  // DISABLETON
 #include "devices/faust/effects/Phaser.hpp"
 #include "devices/faust/effects/Pitch.hpp"
 #include "devices/faust/effects/Reverb.hpp"
@@ -52,6 +54,8 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::HybridReverb>(),   // DISABLETON
     device<faust::Echo>(),           // DISABLETON
     device<faust::AutoPan>(),        // DISABLETON
+    device<faust::KitBus>(),         // DISABLETON
+    device<faust::Overdrive>(),      // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

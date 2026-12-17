@@ -23,6 +23,8 @@ add_library(magda_portable_devices STATIC
     faust/effects/Dimension.cpp
     faust/effects/Echo.cpp  # DISABLETON
     faust/effects/AutoPan.cpp  # DISABLETON
+    faust/effects/KitBus.cpp  # DISABLETON
+    faust/effects/Overdrive.cpp  # DISABLETON
     faust/effects/Eq.cpp
     faust/effects/Filter.cpp
     faust/effects/FilterEngines.cpp

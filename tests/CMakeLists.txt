@@ -745,6 +745,8 @@ set(TEST_SOURCES
     list(APPEND TEST_SOURCES dsp/test_midi_tools.cpp)
     list(APPEND TEST_SOURCES dsp/test_auto_pan.cpp)
     list(APPEND TEST_SOURCES dsp/test_gate_key.cpp)
+    list(APPEND TEST_SOURCES dsp/test_kit_bus.cpp)
+    list(APPEND TEST_SOURCES dsp/test_overdrive.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)

@@ -33,6 +33,8 @@ const CompiledPluginSpec& getMagdaBusCompressorSpec();
 const CompiledPluginSpec& getMagdaHybridReverbSpec();
 const CompiledPluginSpec& getMagdaEchoSpec();
 const CompiledPluginSpec& getMagdaAutoPanSpec();
+const CompiledPluginSpec& getMagdaKitBusSpec();
+const CompiledPluginSpec& getMagdaOverdriveSpec();
 const CompiledPluginSpec& getMagdaGateExpanderSpec();
 const CompiledPluginSpec& getMagdaClipperSpec();
 const CompiledPluginSpec& getMagdaReverbSpec();
@@ -70,6 +72,8 @@ const CompiledPluginSpec* const kAllSpecs[] = {
     &getMagdaHybridReverbSpec(),   // DISABLETON
     &getMagdaEchoSpec(),           // DISABLETON
     &getMagdaAutoPanSpec(),        // DISABLETON
+    &getMagdaKitBusSpec(),         // DISABLETON
+    &getMagdaOverdriveSpec(),      // DISABLETON
 };
 
 }  // namespace

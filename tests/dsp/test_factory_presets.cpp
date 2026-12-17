@@ -14,13 +14,15 @@
 #include <sstream>
 #include <string>
 
+#include "devices/faust/effects/AutoPan.hpp"
 #include "devices/faust/effects/Bitcrusher.hpp"
 #include "devices/faust/effects/BusCompressor.hpp"
 #include "devices/faust/effects/Compressor.hpp"
-#include "devices/faust/effects/AutoPan.hpp"
 #include "devices/faust/effects/Delay.hpp"
 #include "devices/faust/effects/Echo.hpp"
 #include "devices/faust/effects/HybridReverb.hpp"
+#include "devices/faust/effects/KitBus.hpp"
+#include "devices/faust/effects/Overdrive.hpp"
 #include "devices/faust/effects/Reverb.hpp"
 
 namespace {
@@ -40,6 +42,8 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::Echo::xmlTypeName, [] { return std::make_unique<faust::Echo>(); }},
             {faust::Delay::xmlTypeName, [] { return std::make_unique<faust::Delay>(); }},
             {faust::AutoPan::xmlTypeName, [] { return std::make_unique<faust::AutoPan>(); }},
+            {faust::KitBus::xmlTypeName, [] { return std::make_unique<faust::KitBus>(); }},
+            {faust::Overdrive::xmlTypeName, [] { return std::make_unique<faust::Overdrive>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;

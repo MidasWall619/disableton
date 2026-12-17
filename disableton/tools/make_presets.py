@@ -251,6 +251,33 @@ PRESETS = {
         "Pump": {"Mode": 1, "Division": 8, "Shape": 2, "Amount": 0.8, "Offset": 0.0},
         "Fast Shimmer": {"Mode": 0, "Sync": 0, "Rate": 9.0, "Amount": 0.35, "Phase": 90.0},
     },
+    ("Kit Bus", "magda_kit_bus"): {
+        # Compress: 0 Off, 1 On. Crunch: 0 Soft, 1 Warm, 2 Hard.
+        "Gentle Glue": {"Compress": 1, "Drive": 0.1, "Transients": 0.1},
+        "Punchy Kit": {"Compress": 1, "Drive": 0.25, "Transients": 0.5, "Damp": 14000.0},
+        "Fat Kick": {"Drive": 0.3, "Crunch": 1, "Boom": 0.5, "Boom Freq": 50.0, "Boom Decay": 0.5},
+        "808 Weight": {"Drive": 0.2, "Boom": 0.8, "Boom Freq": 45.0, "Boom Decay": 0.8},
+        "Crushed Room": {
+            "Compress": 1, "Drive": 0.8, "Crunch": 2, "Transients": -0.3, "Damp": 7000.0,
+            "Mix": 0.6,
+        },
+        "Soft Hits": {"Drive": 0.1, "Transients": -0.6, "Damp": 9000.0},
+        "Snappy Snare": {"Drive": 0.35, "Crunch": 2, "Transients": 0.8},
+        "Lo-Fi Drums": {"Compress": 1, "Drive": 0.6, "Crunch": 1, "Damp": 4500.0},
+        "Parallel Smack": {"Compress": 1, "Drive": 0.7, "Crunch": 2, "Transients": 0.4, "Mix": 0.4},
+        "Sub Thump": {"Boom": 0.6, "Boom Freq": 38.0, "Boom Decay": 0.35},
+    },
+    ("Overdrive", "magda_overdrive"): {
+        # Shape: 0 Soft, 1 Warm, 2 Hard.
+        "Edge of Breakup": {"Drive": 0.2, "Tight": 150.0, "Tone": 5000.0},
+        "Warm Crunch": {"Drive": 0.45, "Tight": 120.0, "Tone": 3500.0},
+        "Tight Rhythm": {"Drive": 0.55, "Tight": 400.0, "Tone": 4500.0, "Shape": 2},
+        "Singing Lead": {"Drive": 0.8, "Tight": 200.0, "Tone": 3000.0, "Shape": 0},
+        "Fuzzy Bass": {"Drive": 0.6, "Tight": 20.0, "Tone": 2500.0, "Shape": 2, "Mix": 0.6},
+        "Dirty Keys": {"Drive": 0.35, "Tight": 100.0, "Tone": 6000.0, "Shape": 0},
+        "Vocal Grit": {"Drive": 0.4, "Tight": 300.0, "Tone": 7000.0, "Mix": 0.35},
+        "Blown Speaker": {"Drive": 1.0, "Tight": 600.0, "Tone": 1800.0, "Shape": 2},
+    },
 }
 
 
