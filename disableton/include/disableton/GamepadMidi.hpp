@@ -11,8 +11,8 @@
  * @file GamepadMidi.hpp
  * @brief Turns a game controller (the AYN Thor's built-in one) into MIDI.
  *
- * The face buttons and L1 are editing keys (see AndroidGamepad.cpp). L2, R2 and the left-stick
- * button play General MIDI drum notes, so a Drum Rack answers at once. R1 sends CC 20 (127 held, 0 released) for MIDI Learn. R3 is kept for switching the
+ * The face buttons, L1, L2 (stop) and R2 (record) are editing and transport keys (see
+ * AndroidGamepad.cpp). The left-stick button plays a kick (note 36). R1 sends CC 20 (127 held, 0 released) for MIDI Learn. R3 is kept for switching the
  * bottom screen between mixer and browser.
  * The left stick is a synth joystick: sideways bends pitch, up adds modulation (CC 1), down CC 2.
  * The right stick and the analog triggers send CCs, free for MIDI Learn. The D-pad, Start and
@@ -28,9 +28,7 @@ enum Button : int {
 /// The drum note a button plays, or none for a button left to the system.
 inline std::optional<int> noteFor(int keyCode) {
     switch (keyCode) {
-        case L2: return 36;  // kick
-        case R2: return 38;  // snare
-        case L3: return 42;  // closed hi-hat
+        case L3: return 36;  // kick
         default: return std::nullopt;
     }
 }

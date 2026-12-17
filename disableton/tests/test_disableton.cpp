@@ -623,10 +623,11 @@ TEST_CASE("Only folders holding VST3s or Audio Units are added", "[disableton]")
     root.deleteRecursively();
 }
 
-TEST_CASE("Game controller: triggers play drums; face buttons, R3 and the D-pad play none", "[disableton]") {
+TEST_CASE("Game controller: only the left-stick button plays a drum", "[disableton]") {
     using namespace disableton::gamepad;
-    CHECK(noteFor(L2) == 36);
-    CHECK(noteFor(R2) == 38);
+    CHECK(noteFor(L3) == 36);
+    CHECK_FALSE(noteFor(L2).has_value());  // stop
+    CHECK_FALSE(noteFor(R2).has_value());  // record
     CHECK_FALSE(noteFor(A).has_value());  // editing keys
     CHECK_FALSE(noteFor(X).has_value());
     CHECK_FALSE(noteFor(107).has_value());  // R3

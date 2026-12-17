@@ -1,6 +1,8 @@
 // The Java side (mobile/android/.../GamepadActivity.java) hands controller input here.
 #include <jni.h>
 
+#include <map>
+
 #include "audio/MidiBridge.hpp"
 #include "core/AutomationManager.hpp"
 #include "core/ClipCommands.hpp"
@@ -75,6 +77,16 @@ void toggleAutomation() {
     automation.setGlobalLaneVisibility(!automation.isGlobalLaneVisibilityEnabled());
 }
 
+/// Triggers report both as a key and as an axis on some controllers; one press acts once.
+bool firstPressOf(int keyCode) {
+    static std::map<int, double> lastAt;
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    auto& last = lastAt[keyCode];
+    const bool first = now - last > 200.0;
+    last = now;
+    return first;
+}
+
 /// The editing keys, on press: true for a button that has one.
 bool runEditingKey(int keyCode) {
     using namespace disableton::gamepad;
@@ -84,6 +96,14 @@ bool runEditingKey(int keyCode) {
         case X: runCommand(magda::CommandIDs::undo); return true;
         case Y: runCommand(magda::CommandIDs::quantizeSelection); return true;
         case L1: runCommand(magda::CommandIDs::splitOrTrim); return true;
+        case L2:
+            if (firstPressOf(L2))
+                runCommand(magda::CommandIDs::stop);
+            return true;
+        case R2:
+            if (firstPressOf(R2))
+                runCommand(magda::CommandIDs::record);
+            return true;
         default: return false;
     }
 }
@@ -97,8 +117,8 @@ extern "C" {
 JNIEXPORT jboolean JNICALL Java_com_disableton_app_GamepadActivity_gamepadButton(
     JNIEnv*, jclass, jint keyCode, jboolean down, jboolean repeat) {
     using namespace disableton::gamepad;
-    const bool editing =
-        keyCode == A || keyCode == B || keyCode == X || keyCode == Y || keyCode == L1;
+    const bool editing = keyCode == A || keyCode == B || keyCode == X || keyCode == Y ||
+                         keyCode == L1 || keyCode == L2 || keyCode == R2;
     if (repeat)
         return editing || keyCode == R1 || noteFor(keyCode) ? JNI_TRUE : JNI_FALSE;
     if (editing) {
@@ -122,6 +142,12 @@ JNIEXPORT void JNICALL Java_com_disableton_app_GamepadActivity_gamepadAxes(
     JNIEnv*, jclass, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jfloat lt, jfloat rt) {
     for (const auto& message : axisState.update({lx, ly, rx, ry, lt, rt}))
         push(message);
+    // Analog triggers pressed past halfway act as the L2 and R2 buttons.
+    static bool leftDown = false, rightDown = false;
+    if ((lt > 0.5f) != leftDown && (leftDown = !leftDown))
+        runEditingKey(disableton::gamepad::L2);
+    if ((rt > 0.5f) != rightDown && (rightDown = !rightDown))
+        runEditingKey(disableton::gamepad::R2);
 }
 
 }  // extern "C"
