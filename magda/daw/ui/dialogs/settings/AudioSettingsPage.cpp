@@ -16,6 +16,7 @@
 #include "../../themes/SettingsLookAndFeel.hpp"
 #include "../../utils/ChannelLabels.hpp"
 #include "SettingsSections.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 
 namespace magda {
 
@@ -889,7 +890,7 @@ void AudioSettingsPage::showDeviceRefreshIndicator(bool flushRepaint) {
     repaint();
 
     if (flushRepaint)
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+        disableton::modal::flushRepaints(20);
 }
 
 void AudioSettingsPage::hideDeviceRefreshIndicator() {

@@ -46,6 +46,15 @@ inline int yesNoCancel(juce::MessageBoxIconType icon, const juce::String& title,
 #endif
 }
 
+/// Lets pending repaints through for @p ms; a no-op where JUCE cannot run its loop from inside.
+inline void flushRepaints(int ms) {
+#if JUCE_MODAL_LOOPS_PERMITTED
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(ms);
+#else
+    juce::ignoreUnused(ms);
+#endif
+}
+
 /// A ThreadWithProgressWindow's runThread(); false only when the user cancelled.
 template <typename ProgressWindow>
 bool runThread(ProgressWindow& window) {

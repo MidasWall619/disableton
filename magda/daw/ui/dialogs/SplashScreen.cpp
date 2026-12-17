@@ -10,6 +10,7 @@
 #include "magda.hpp"
 #include "ui/themes/ActiveTheme.hpp"
 #include "ui/themes/FontManager.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 
 namespace magda {
 
@@ -210,7 +211,7 @@ void SplashScreen::setStatus(const juce::String& text) {
         content->setStatus(text);
         // Pump the message loop so the repaint is processed immediately,
         // since callers typically block the message thread during init.
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+        disableton::modal::flushRepaints(10);
     }
 }
 
