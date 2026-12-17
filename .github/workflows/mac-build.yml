@@ -18,6 +18,8 @@ on:
       - '**/*.md'
       - 'docs/**'
       - 'manual/**'
+      - '.github/workflows/linux-build.yml'
+      - '.github/workflows/windows-build.yml'
 
 concurrency:
   group: mac-build-${{ github.ref }}
