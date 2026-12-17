@@ -19,6 +19,10 @@ on:
       - 'docs/**'
       - 'manual/**'
 
+# Write access lets each build replace the app on the repository's Releases page.
+permissions:
+  contents: write
+
 concurrency:
   group: mac-build-${{ github.ref }}
   cancel-in-progress: true
@@ -124,3 +128,25 @@ jobs:
           path: ${{ env.DMG }}
           retention-days: 30
           if-no-files-found: error
+
+      # One fixed download link that always gets the newest build, as a plain .dmg:
+      # https://github.com/<owner>/<repo>/releases/latest/download/Disableton.dmg
+      - name: Publish as the latest release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cp "$DMG" Disableton.dmg
+          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+
+          Install: open Disableton.dmg and drag Disableton onto Applications.
+          First launch only: System Settings > Privacy & Security > Open Anyway."
+          if gh release view mac-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload mac-latest Disableton.dmg --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit mac-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create mac-latest Disableton.dmg --repo "$GITHUB_REPOSITORY" \
+              --target "$BUILT_FROM" --title "Disableton for Mac (latest build)" \
+              --notes "$NOTES" --latest
+          fi
