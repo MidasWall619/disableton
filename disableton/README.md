@@ -16,6 +16,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/StartingSong.hpp` | Our starting song, built in each new project |
 | `assets/app_icon.png` | Our icon (1024x1024) |
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
+| `tools/make_presets.py` | Writes our factory device presets into `resources/presets/Devices/` |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
 
 ## Changes inside MAGDA's files
@@ -49,6 +50,9 @@ app code.
 | `magda/daw/audio/plugins/compiled/MagdaFilterCompiledPlugin.cpp` | Names for the Filter's new controls |
 | `magda/daw/ui/components/chain/compiled/CompiledFilterCurveView.cpp` | Filter knob pages (Filter, Slope, LFO, Speed, Env, Key); the curve follows the LFO |
 | `tests/dsp/test_filter_modulation.cpp`, `tests/CMakeLists.txt` | Tests for the Filter's modulation |
+| `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones |
+| `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
 
