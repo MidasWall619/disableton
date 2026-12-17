@@ -23,6 +23,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
 | `tools/make_presets.py` | Writes our factory device presets into `resources/presets/Devices/` |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
+| `mobile/README.md` | The iPhone, iPad and Android builds |
 
 ## Changes inside MAGDA's files
 
@@ -33,7 +34,10 @@ app code.
 | MAGDA file | Change |
 | --- | --- |
 | `CMakeLists.txt` | Builds this folder by default |
-| `magda/daw/CMakeLists.txt` | App name, bundle id `com.disableton.Disableton`, icon, permission texts |
+| `CMakeLists.txt` | `MAGDA_MOBILE` for iPhone/iPad and Android builds |
+| `magda/daw/audio/DevicesDependencies.cmake` | `MAGDA_FAUST_HOST_COMPILER`, iOS architectures for libfaust |
+| `magda/daw/audio/ara/AraDocument.cpp`, `AraHostControllers.cpp`, `magda/daw/engine/host/AraTrackEditing.cpp` | Build to nothing (or stubs) where JUCE has no ARA hosting |
+| `magda/daw/CMakeLists.txt` | App name, bundle id `com.disableton.Disableton`, icon, permission texts, iPhone/iPad settings, no scanner copy on phones |
 | `magda/daw/core/UpdateChecker.cpp` | Never checks for MAGDA releases |
 | `magda/daw/ui/windows/MenuManager.cpp` | No "Check for Updates" item; "About Disableton" |
 | `magda/daw/ui/panels/state/PanelState.hpp` | No AI chat tab in the side panel |

@@ -1,0 +1,152 @@
+# Builds Disableton for iPhone and iPad and publishes it as an unsigned Disableton.ipa.
+#
+# Unsigned on purpose: the user installs it with AltStore (or Sideloadly), which signs it with
+# their own free Apple ID. That signature lasts 7 days; AltStore refreshes it over Wi-Fi.
+# See disableton/mobile/README.md.
+#
+# Runs on pushes to main and to the phone branch, and from the Actions tab. Not on every pull
+# request: an iPhone build is a long macOS job, and most changes do not touch it.
+name: iPhone build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-3wlgpp]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'manual/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAGDA_FAUST_OUTPUT_DIR: third_party/faust/build-ios
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      # The desktop build's list, less the Windows-only ASIO SDK and the local AI models.
+      - name: Fetch submodules
+        run: |
+          for path in third_party/JUCE third_party/juce-llm third_party/faust \
+                      third_party/eurorack third_party/magda-sdk third_party/link \
+                      third_party/ara_sdk/ARA_API third_party/ara_sdk/ARA_Library; do
+            git submodule update --init --depth 1 "$path" || git submodule update --init "$path"
+          done
+          git -C third_party/faust submodule update --init --depth 1 libraries
+          git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
+
+      - name: Install build tools
+        run: brew install ninja
+
+      # The Faust compiler turns the built-in devices' .dsp files into C++ during the build, so it
+      # has to run on this Mac, not on the phone.
+      - name: Restore Mac Faust compiler
+        id: host-faust-cache
+        uses: actions/cache@v4
+        with:
+          path: host-faust-bin
+          key: host-faust-${{ runner.os }}-${{ hashFiles('.gitmodules') }}-${{ github.sha }}
+          restore-keys: host-faust-${{ runner.os }}-${{ hashFiles('.gitmodules') }}-
+
+      - name: Build Mac Faust compiler
+        if: steps.host-faust-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ ! -x host-faust-bin/faust ]; then
+            cmake -S third_party/faust/build -B host-faust -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DINCLUDE_STATIC=OFF -DINCLUDE_OSC=OFF -DINCLUDE_HTTP=OFF \
+              -DINCLUDE_EMCC=OFF -DINCLUDE_WASM_GLUE=OFF -DCPP_BACKEND=COMPILER
+            cmake --build host-faust --target faust -j "$(sysctl -n hw.ncpu)"
+            mkdir -p host-faust-bin
+            cp third_party/faust/build/bin/faust host-faust-bin/faust
+          fi
+          host-faust-bin/faust --version
+
+      # No JIT on iOS, so runtime Faust uses its interpreter. Phones have no VST3/LV2/ARA hosting.
+      - name: Configure
+        run: |
+          cmake -B build-ios -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO \
+            -DMAGDA_BUILD_TESTS=OFF \
+            -DMAGDA_LOCAL_LLM=OFF \
+            -DMAGDA_HAVE_CLAP=OFF \
+            -DMAGDA_FAUST_BACKEND=interp \
+            -DMAGDA_FAUST_HOST_COMPILER="$PWD/host-faust-bin/faust"
+
+      # Keeps compiling past the first error, so one run lists every file that needs a fix.
+      - name: Build
+        run: |
+          set -o pipefail
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
+          xcodebuild -project build-ios/Magda.xcodeproj \
+            -target magda_daw_app -target magda_factory_presets -target magda_stock_agents \
+            -configuration Release -sdk iphoneos \
+            -jobs "$(sysctl -n hw.ncpu)" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            > build-ios.log 2>&1 || {
+              echo "::group::Errors"
+              grep -E "error:|fatal error|ld: |Undefined symbol" build-ios.log | sort -u | head -300
+              echo "::endgroup::"
+              tail -40 build-ios.log
+              exit 1
+            }
+          tail -5 build-ios.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: build-ios.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Package Disableton.ipa
+        run: |
+          APP="$(find build-ios -name 'Disableton.app' -type d -path '*iphoneos*' | head -1)"
+          [ -n "$APP" ] || APP="$(find build-ios -name 'Disableton.app' -type d | head -1)"
+          test -n "$APP" || { echo "No Disableton.app found"; exit 1; }
+          echo "App bundle: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Disableton.ipa Payload
+          ls -lh Disableton.ipa
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-ios
+          path: Disableton.ipa
+          retention-days: 30
+
+      # One fixed link that always has the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/ios-latest/Disableton.ipa
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="iPhone and iPad test build, made $(date -u '+%b %d, %Y %H:%M UTC') from ${GITHUB_SHA:0:8}.
+
+          Install with AltStore or Sideloadly using your own Apple ID (see disableton/mobile/README.md)."
+          if gh release view ios-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload ios-latest Disableton.ipa --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit ios-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create ios-latest Disableton.ipa --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "Disableton for iPhone and iPad (test build)" \
+              --notes "$NOTES" --prerelease
+          fi

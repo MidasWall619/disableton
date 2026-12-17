@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: Conceptual Machines
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <juce_audio_processors/juce_audio_processors.h>
+
+// DISABLETON: phones have no ARA hosting in JUCE, so this builds to nothing there.
+#if JUCE_INTERNAL_HAS_ARA
+
 #include "AraHostControllers.hpp"
 
 #include <algorithm>
@@ -217,3 +222,5 @@ void AraPlaybackRequests::requestEnableCycle(bool enable) noexcept {
 }
 
 }  // namespace magda::daw::audio::ara
+
+#endif  // JUCE_INTERNAL_HAS_ARA

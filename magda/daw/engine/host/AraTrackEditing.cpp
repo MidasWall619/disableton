@@ -9,11 +9,17 @@
 
 #include "EngineProject.hpp"
 #include "EngineRuntimeFactory.hpp"
-#include "ara/AraDocument.hpp"
 #include "clip/ClipSnapshotCompiler.hpp"
 #include "plugins/engine/EngineExternalDevice.hpp"
 
+// DISABLETON: phones have no ARA hosting in JUCE, so tracks keep no ARA documents there.
+#if JUCE_INTERNAL_HAS_ARA
+#include "ara/AraDocument.hpp"
+#endif
+
 namespace magda::daw::engine_host {
+
+#if JUCE_INTERNAL_HAS_ARA
 
 namespace ara = audio::ara;
 using ExternalDevice = audio::engine_adapter::EngineExternalDevice;
@@ -414,5 +420,40 @@ void AraTrackEditing::timerCallback() {
     if (documents_.empty())
         stopTimer();
 }
+
+#else
+
+using ExternalDevice = audio::engine_adapter::EngineExternalDevice;
+
+struct AraTrackEditing::Document {};
+
+AraTrackEditing::AraTrackEditing(juce::AudioPluginFormatManager& formats,
+                                 const juce::KnownPluginList& known,
+                                 std::function<const engine::TempoMap&()> tempo)
+    : formats_(formats), known_(known), tempo_(std::move(tempo)) {}
+
+AraTrackEditing::~AraTrackEditing() = default;
+
+juce::File AraTrackEditing::archiveFile(const juce::File& mediaDirectory,
+                                        const juce::String& pluginId) {
+    return mediaDirectory.getChildFile("ara").getChildFile(
+        juce::File::createLegalFileName(pluginId) + ".araarchive");
+}
+
+void AraTrackEditing::attach(TrackId, ExternalDevice&) {}
+std::shared_ptr<AraTrackEditing::Document> AraTrackEditing::documentFor(juce::AudioPluginInstance&) {
+    return nullptr;
+}
+void AraTrackEditing::sync(Document&) {}
+void AraTrackEditing::saveArchives(const juce::File&) {}
+void AraTrackEditing::forgetProject() {}
+void AraTrackEditing::report(const juce::String&) const {}
+void AraTrackEditing::clipsChanged() {}
+void AraTrackEditing::clipPropertyChanged(ClipId) {}
+void AraTrackEditing::projectSaved(const ProjectInfo&) {}
+void AraTrackEditing::projectPropertiesChanged() {}
+void AraTrackEditing::timerCallback() {}
+
+#endif  // JUCE_INTERNAL_HAS_ARA
 
 }  // namespace magda::daw::engine_host

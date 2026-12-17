@@ -474,6 +474,15 @@ juce_add_gui_app(magda_daw_app
     BUNDLE_ID "com.disableton.Disableton"
     ICON_BIG "${CMAKE_SOURCE_DIR}/disableton/assets/app_icon.png"
     ICON_SMALL "${CMAKE_SOURCE_DIR}/disableton/assets/app_icon.png"
+    # DISABLETON: iPhone and iPad settings; desktop builds ignore them.
+    TARGETED_DEVICE_FAMILY "1,2"
+    FILE_SHARING_ENABLED TRUE
+    DOCUMENT_BROWSER_ENABLED TRUE
+    BACKGROUND_AUDIO_ENABLED TRUE
+    STATUS_BAR_HIDDEN TRUE
+    REQUIRES_FULL_SCREEN TRUE
+    IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Disableton needs microphone access to record audio."
     PLIST_TO_MERGE
@@ -962,7 +971,9 @@ install(TARGETS magda_daw_app DESTINATION bin)
 # =============================================================================
 
 # Copy the plugin scanner executable next to the main app.
-if(APPLE)
+# DISABLETON: phones cannot start helper programs, so there is no scanner to copy.
+if(MAGDA_MOBILE)
+elseif(APPLE)
     add_custom_command(TARGET magda_daw_app POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy
             "$<TARGET_FILE:magda_plugin_scanner>"

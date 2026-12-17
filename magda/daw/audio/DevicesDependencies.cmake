@@ -10,6 +10,9 @@ set(MAGDA_FAUST_BACKEND "wasm" CACHE STRING "Faust backend: wasm, interp or llvm
 set_property(CACHE MAGDA_FAUST_BACKEND PROPERTY STRINGS "wasm" "interp" "llvm")
 set(MAGDA_FAUST_PREBUILT_DIR "" CACHE PATH
     "Directory containing a prebuilt Faust artifact (bin/faust + lib/libfaust); builds from source when empty/missing")
+# DISABLETON: a phone build cannot run the faust it builds, so it names one built for the build machine.
+set(MAGDA_FAUST_HOST_COMPILER "" CACHE FILEPATH
+    "faust executable for the build machine, used for the DSP-to-C++ step when cross-compiling")
 
 # wasmtime C API — the JIT behind the wasm backend. Bytecode Alliance ships a
 # prebuilt per (OS, arch); we pin one per platform, same shape as the ONNX
@@ -78,7 +81,11 @@ else()
         message(WARNING "MAGDA_FAUST_PREBUILT_DIR set but artifact missing under it; building Faust from source")
     endif()
 
-    set(INCLUDE_EXECUTABLE ON CACHE BOOL "" FORCE)
+    if(MAGDA_FAUST_HOST_COMPILER)
+        set(INCLUDE_EXECUTABLE OFF CACHE BOOL "" FORCE)
+    else()
+        set(INCLUDE_EXECUTABLE ON CACHE BOOL "" FORCE)
+    endif()
     set(INCLUDE_STATIC ON CACHE BOOL "" FORCE)
     set(INCLUDE_DYNAMIC OFF CACHE BOOL "" FORCE)
     set(INCLUDE_OSC OFF CACHE BOOL "" FORCE)
@@ -132,6 +139,12 @@ else()
 
     add_subdirectory(third_party/faust/build third_party/faust EXCLUDE_FROM_ALL)
     add_library(faust::libfaust ALIAS staticlib)
+    # DISABLETON: Faust's iOS branch asks for armv7 and iOS 8, which current Xcode cannot build.
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        set_target_properties(staticlib PROPERTIES
+            OSX_ARCHITECTURES arm64
+            XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    endif()
 
     # Faust writes libfaust and its compiler into its own source tree, where a debug and a release
     # tree with different backends overwrote each other's (#3388). Each tree keeps its own; CI sets
@@ -245,10 +258,16 @@ function(magda_compile_faust_dsp DSP_FILE CLASS_NAME OUT_VAR)
         list(APPEND _magda_faust_codegen_flags -vec -vs ${MAGDA_FAUST_VECTOR_SIZE})
     endif()
 
+    if(MAGDA_FAUST_HOST_COMPILER)
+        set(_magda_faust_compiler "${MAGDA_FAUST_HOST_COMPILER}")
+    else()
+        set(_magda_faust_compiler "$<TARGET_FILE:faust>")
+    endif()
+
     file(MAKE_DIRECTORY "${GENERATED_DIR}")
     add_custom_command(
         OUTPUT "${GENERATED_CPP}"
-        COMMAND $<TARGET_FILE:faust>
+        COMMAND ${_magda_faust_compiler}
                 -lang cpp
                 -cn ${CLASS_NAME}
                 -I "${CMAKE_SOURCE_DIR}/third_party/faust/libraries"
@@ -256,7 +275,7 @@ function(magda_compile_faust_dsp DSP_FILE CLASS_NAME OUT_VAR)
                 ${_magda_faust_codegen_flags}
                 -o "${GENERATED_CPP}"
                 "${DSP_FILE}"
-        DEPENDS "${DSP_FILE}" ${_magda_faust_libs} $<TARGET_FILE:faust>
+        DEPENDS "${DSP_FILE}" ${_magda_faust_libs} ${_magda_faust_compiler}
         COMMENT "faust → cpp: ${DSP_NAME}.dsp → ${CLASS_NAME}"
         VERBATIM
     )

@@ -122,6 +122,13 @@ else()
     set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
 endif()
 
+# DISABLETON: iPhone/iPad and Android builds (disableton/mobile/README.md).
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(MAGDA_MOBILE ON)
+else()
+    set(MAGDA_MOBILE OFF)
+endif()
+
 # Options
 option(MAGDA_BUILD_TESTS "Build tests" ON)
 option(MAGDA_BUILD_EXAMPLES "Build developer example tools (e.g. lua_smoke REPL)" OFF)
