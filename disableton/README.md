@@ -17,6 +17,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/Layout.hpp` | Where the panels sit, the default theme, scanning on launch |
 | `include/disableton/AbletonPlugins.hpp` | Finds the custom plug-in folders set in Ableton Live's preferences |
 | `include/disableton/StockPlugins.hpp`, `packaging/stock_plugins.sh` | Your own plug-ins, built and packed into every download |
+| `stock-plugins/mac/` | The Vigilante plug-ins, Mac only (finished files, no source here) |
 | `include/disableton/Honeycomb.hpp` | The faint honeycomb behind the transport and device chain, drawn once and kept as a picture |
 | `assets/black-cat-splash.svg` | Our black cat on the splash screen and About box (eyes pulse on the beat) |
 | `assets/themes/wasp.json` | Our colour theme, Wasp: yellow on dark purple |

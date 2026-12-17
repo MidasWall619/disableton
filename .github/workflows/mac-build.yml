@@ -121,6 +121,7 @@ jobs:
           test -d "$APP" || { find build -name "*.app" -maxdepth 6; exit 1; }
           mkdir -p "$APP/Contents/Resources/Plugins"
           cp -R "$RUNNER_TEMP"/stock/. "$APP/Contents/Resources/Plugins/"
+          cp -R disableton/stock-plugins/mac/. "$APP/Contents/Resources/Plugins/"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
