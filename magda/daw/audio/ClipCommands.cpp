@@ -35,6 +35,7 @@
 #if DISABLETON  // Save as Sample indexes the file into the library
 #include "media_db/MediaDbContext.hpp"
 #include "media_db/MediaDbIndexer.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 #endif
 
 namespace magda {
@@ -186,9 +187,15 @@ bool runInsertCapturePass(AudioEngine& engine, double startSec, double endSec,
         return service->getLastPassError() == InsertRenderCapture::PassError::None;
     }
 
+#if JUCE_MODAL_LOOPS_PERMITTED
     window.setVisible(true);
     window.toFront(true);
     window.runModalLoop();
+#else
+    // DISABLETON: Android cannot wait here for the real-time pass, so it is not offered there.
+    service->cancelCapturePass();
+    return false;
+#endif
 
     // Cancel button exits the loop before the pass ends — abort it (fires the
     // onFinished callback synchronously, which sets `ok`).
@@ -1294,7 +1301,7 @@ ClipId joinClipsInApp(std::vector<ClipId> clipIds, AudioEngine* engine, double b
     if (!session)
         return INVALID_CLIP_ID;
     RenderProgressWindow progress("Joining clips...", session->createTask(request));
-    if (!progress.runThread() || !progress.wasSuccessful()) {
+    if (!disableton::modal::runThread(progress) || !progress.wasSuccessful()) {
         request.destination.deleteFile();
         return INVALID_CLIP_ID;
     }
@@ -1654,7 +1661,7 @@ void RenderClipCommand::render() {
     auto renderSession = engine_->createOfflineRenderSession(engine_->isPlaying());
     RenderProgressWindow progressWindow(
         "Rendering Clip...", renderSession ? renderSession->createTask(request) : nullptr);
-    bool userCancelled = !progressWindow.runThread();
+    bool userCancelled = !disableton::modal::runThread(progressWindow);
 
     if (userCancelled || !progressWindow.wasSuccessful()) {
         if (!userCancelled)
@@ -1805,7 +1812,7 @@ void RenderTimeSelectionCommand::render() {
         juce::String title = "Rendering track " + juce::String(trackIndex_) + " of " +
                              juce::String(trackTotal) + "...";
         RenderProgressWindow progressWindow(title, renderSession->createTask(request));
-        bool userCancelled = !progressWindow.runThread();
+        bool userCancelled = !disableton::modal::runThread(progressWindow);
 
         if (userCancelled || !progressWindow.wasSuccessful()) {
             if (!userCancelled)
@@ -2550,7 +2557,7 @@ void BounceInPlaceCommand::render() {
         auto renderSession = engine_->createOfflineRenderSession(false);
         RenderProgressWindow progressWindow(
             "Bouncing In Place...", renderSession ? renderSession->createTask(request) : nullptr);
-        userCancelled = !progressWindow.runThread();
+        userCancelled = !disableton::modal::runThread(progressWindow);
         renderSucceeded = progressWindow.wasSuccessful();
     }
 
@@ -2708,7 +2715,7 @@ void BounceToNewTrackCommand::render() {
         RenderProgressWindow progressWindow("Bouncing To New Track...",
                                             renderSession ? renderSession->createTask(request)
                                                           : nullptr);
-        userCancelled = !progressWindow.runThread();
+        userCancelled = !disableton::modal::runThread(progressWindow);
         renderSucceeded = progressWindow.wasSuccessful();
     }
 
@@ -2828,7 +2835,7 @@ juce::String renderClipToFile(ClipId clipId, AudioEngine* engine, const BounceRa
         auto session = engine->createOfflineRenderSession(false);
         RenderProgressWindow progressWindow(progressTitle,
                                             session ? session->createTask(request) : nullptr);
-        cancelled = !progressWindow.runThread();
+        cancelled = !disableton::modal::runThread(progressWindow);
         ok = progressWindow.wasSuccessful();
     }
     if (cancelled || !ok) {

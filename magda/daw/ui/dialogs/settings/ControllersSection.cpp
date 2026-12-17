@@ -21,6 +21,7 @@
 #include "core/controllers/ControllerProfile.hpp"
 #include "core/controllers/ControllerProfileRegistry.hpp"
 #include "core/controllers/ControllerRegistry.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 #include "scripting_app.hpp"
 #include "ui/components/common/MagdaAlertWindow.hpp"
 
@@ -347,7 +348,7 @@ void ControllerProfilesPage::onUploadClicked() {
 
 void ControllerProfilesPage::importProfileFile(const juce::File& file, const juce::String& title) {
     auto fail = [&](const juce::String& reason) {
-        juce::AlertWindow::showMessageBox(juce::AlertWindow::WarningIcon, title, reason);
+        disableton::modal::message(juce::AlertWindow::WarningIcon, title, reason);
     };
 
     auto parsed = juce::JSON::parse(file.loadFileAsString());
@@ -385,7 +386,7 @@ void ControllerProfilesPage::importProfileFile(const juce::File& file, const juc
         userDir.getChildFile(ControllerProfileRegistry::filenameForProfileId(profileOpt->id));
 
     if (destFile.existsAsFile()) {
-        bool ok = juce::AlertWindow::showOkCancelBox(
+        bool ok = disableton::modal::okCancel(
             juce::AlertWindow::QuestionIcon, title,
             tr("controllers.upload_overwrite").replace("{0}", profileOpt->id), tr("dialogs.ok"),
             tr("dialogs.cancel"));
@@ -399,7 +400,7 @@ void ControllerProfilesPage::importProfileFile(const juce::File& file, const juc
     reg.load();
     rebuildList();
 
-    juce::AlertWindow::showMessageBox(
+    disableton::modal::message(
         juce::AlertWindow::InfoIcon, title,
         tr("controllers.upload_success").replace("{0}", profileOpt->id));
 }
@@ -409,7 +410,7 @@ void ControllerProfilesPage::onAddClicked() {
     profileReg.load();
     auto profiles = profileReg.all();
     if (profiles.empty()) {
-        juce::AlertWindow::showMessageBox(juce::AlertWindow::InfoIcon,
+        disableton::modal::message(juce::AlertWindow::InfoIcon,
                                           tr("controllers.add_profile"),
                                           tr("controllers.no_profiles"));
         return;
@@ -809,7 +810,7 @@ class LuaScriptsPage : public juce::Component {
     void onAddScriptClicked() {
         auto available = scripting_app::enumerateAvailableFactoryLuaScripts();
         if (available.empty()) {
-            juce::AlertWindow::showMessageBox(juce::AlertWindow::InfoIcon,
+            disableton::modal::message(juce::AlertWindow::InfoIcon,
                                               tr("controllers.scripts.add"),
                                               tr("controllers.scripts.add_no_options"));
             return;
@@ -878,7 +879,7 @@ class LuaScriptsPage : public juce::Component {
 
     void importScriptFile(const juce::File& file, const juce::String& title) {
         auto fail = [&](const juce::String& reason) {
-            juce::AlertWindow::showMessageBox(juce::AlertWindow::WarningIcon, title, reason);
+            disableton::modal::message(juce::AlertWindow::WarningIcon, title, reason);
         };
         if (!file.existsAsFile() || !file.hasFileExtension("lua"))
             return fail(tr("controllers.scripts.import_invalid")
@@ -890,7 +891,7 @@ class LuaScriptsPage : public juce::Component {
 
         auto destFile = scriptsDir.getChildFile(file.getFileName());
         if (destFile.existsAsFile()) {
-            bool ok = juce::AlertWindow::showOkCancelBox(
+            bool ok = disableton::modal::okCancel(
                 juce::AlertWindow::QuestionIcon, title,
                 tr("controllers.scripts.import_overwrite").replace("{0}", file.getFileName()),
                 tr("dialogs.ok"), tr("dialogs.cancel"));
@@ -901,7 +902,7 @@ class LuaScriptsPage : public juce::Component {
             return fail(tr("controllers.scripts.import_copy_failed"));
 
         rebuildScripts();
-        juce::AlertWindow::showMessageBox(
+        disableton::modal::message(
             juce::AlertWindow::InfoIcon, title,
             tr("controllers.scripts.import_success").replace("{0}", file.getFileName()));
     }

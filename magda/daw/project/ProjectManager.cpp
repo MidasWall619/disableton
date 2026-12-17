@@ -26,6 +26,7 @@
 #include "ProjectVersionMigration.hpp"
 #include "serialization/ProjectSerializer.hpp"
 #include "version.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 
 #if DISABLETON
     #include "disableton/StartingSong.hpp"
@@ -1863,9 +1864,9 @@ ProjectManager::RecoveryChoice ProjectManager::promptRecovery(const RecoveryEntr
         (atStartup ? "\n\nThe previous session did not close cleanly. You can recover this project "
                      "now, or find it later under File > Recover Unsaved Project."
                    : "\n\nWould you like to recover this project?");
-    const int result = juce::AlertWindow::showYesNoCancelBox(
+    const int result = disableton::modal::yesNoCancel(
         juce::AlertWindow::QuestionIcon, "Recover Unsaved Project", message, "Recover", "Discard",
-        atStartup ? "Later" : "Cancel");
+        atStartup ? "Later" : "Cancel", 1);
     return result == 1   ? RecoveryChoice::Recover
            : result == 2 ? RecoveryChoice::Discard
                          : RecoveryChoice::Cancel;
@@ -1942,9 +1943,9 @@ bool ProjectManager::showUnsavedChangesDialog() {
     // Modal dialog: returns 1 for "Save", 2 for "Don't Save", 0 for "Cancel"
     const auto title = juce::String(juce::CharPointer_UTF8("Save changes to \xe2\x80\x9c")) +
                        getProjectName() + juce::String(juce::CharPointer_UTF8("\xe2\x80\x9d?"));
-    int result = juce::AlertWindow::showYesNoCancelBox(
+    int result = disableton::modal::yesNoCancel(
         juce::AlertWindow::QuestionIcon, title, "Your changes will be lost if you don't save them.",
-        "Save", "Don't Save", "Cancel");
+        "Save", "Don't Save", "Cancel", 1);
 
     if (result == 0) {
         // Cancel — abort the operation. Empty lastError_ so callers can
@@ -1968,6 +1969,11 @@ bool ProjectManager::showUnsavedChangesDialog() {
             // dead-ending with a "use Save As first" prompt and aborting the
             // outer New/Open/Close flow. JUCE_MODAL_LOOPS_PERMITTED is on for
             // this build, so a modal FileChooser is fine here.
+#if !JUCE_MODAL_LOOPS_PERMITTED
+            // DISABLETON: Android cannot wait on a file picker here; save from File > Save As.
+            lastError_ = "Save this project with File > Save As first.";
+            return false;
+#else
             juce::FileChooser chooser(
                 "Save Project As",
                 juce::File::getSpecialLocation(juce::File::userDocumentsDirectory), "*.mgd", true);
@@ -1985,6 +1991,7 @@ bool ProjectManager::showUnsavedChangesDialog() {
                                                        "Could not save project: " + lastError_);
                 return false;
             }
+#endif
         }
     }
 

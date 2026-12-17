@@ -26,6 +26,7 @@
 #include "PluginService.hpp"
 #include "RenderProgressWindow.hpp"
 #include "host/EngineHost.hpp"
+#include "disableton/ModalCompat.hpp"  // DISABLETON: blocking dialogs on Android
 
 namespace magda::daw::engine_host {
 /// Declared rather than included: EngineProject.hpp reaches magda/engine's own
@@ -682,7 +683,7 @@ void MagdaAudioEngine::setTrackFrozen(TrackId trackId, bool frozen) {
         auto session = host_->createOfflineRenderSession(false);
         RenderProgressWindow progress("Creating track freeze for \"" + track->name + "\"...",
                                       session->createTask(*freeze.request));
-        rendered = progress.runThread() && progress.wasSuccessful();
+        rendered = disableton::modal::runThread(progress) && progress.wasSuccessful();
         if (!rendered)
             juce::Logger::writeToLog("[engine] freeze of track " + juce::String(trackId) +
                                      " failed: " + progress.result().error);
