@@ -67,6 +67,7 @@ target_sources(magda_daw_app PRIVATE
     compiled/CompiledRingModCurveView.cpp
     compiled/CompiledFreqShiftCurveView.cpp
     compiled/CompiledLimiterCurveView.cpp
+    compiled/CompiledBusCompressorView.cpp  # DISABLETON
     compiled/CompiledClipperCurveView.cpp
     compiled/CompiledReverbCurveView.cpp
     compiled/CompiledEqCurveView.cpp

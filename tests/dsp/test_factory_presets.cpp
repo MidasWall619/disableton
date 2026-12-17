@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 
+#include "devices/faust/effects/BusCompressor.hpp"
 #include "devices/faust/effects/Compressor.hpp"
 
 namespace {
@@ -24,6 +25,8 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
     static const std::map<std::string, std::function<std::unique_ptr<faust::CompiledEffect>()>>
         kDevices = {
             {faust::Compressor::xmlTypeName, [] { return std::make_unique<faust::Compressor>(); }},
+            {faust::BusCompressor::xmlTypeName,
+             [] { return std::make_unique<faust::BusCompressor>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;

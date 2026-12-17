@@ -738,6 +738,7 @@ set(TEST_SOURCES
     # DISABLETON: the Filter's LFO, envelope follower and sidechain key
     list(APPEND TEST_SOURCES dsp/test_filter_modulation.cpp)
     list(APPEND TEST_SOURCES dsp/test_factory_presets.cpp)
+    list(APPEND TEST_SOURCES dsp/test_bus_compressor.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)

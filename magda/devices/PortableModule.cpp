@@ -7,6 +7,7 @@
 #include <magda/sdk/abi/DeviceModule.hpp>
 
 #include "devices/faust/effects/Bitcrusher.hpp"
+#include "devices/faust/effects/BusCompressor.hpp"  // DISABLETON
 #include "devices/faust/effects/Chorus.hpp"
 #include "devices/faust/effects/Clipper.hpp"
 #include "devices/faust/effects/Compressor.hpp"
@@ -44,6 +45,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     {ToneGenerator::kDeviceType,
      []() -> std::unique_ptr<magda::sdk::Device> { return std::make_unique<ToneGenerator>(); }},
     device<faust::Bitcrusher>(),
+    device<faust::BusCompressor>(),  // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

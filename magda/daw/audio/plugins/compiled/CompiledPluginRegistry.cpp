@@ -28,6 +28,8 @@ const CompiledPluginSpec& getMagdaFlangerSpec();
 const CompiledPluginSpec& getMagdaRingModSpec();
 const CompiledPluginSpec& getMagdaFreqShiftSpec();
 const CompiledPluginSpec& getMagdaLimiterSpec();
+// DISABLETON
+const CompiledPluginSpec& getMagdaBusCompressorSpec();
 const CompiledPluginSpec& getMagdaGateExpanderSpec();
 const CompiledPluginSpec& getMagdaClipperSpec();
 const CompiledPluginSpec& getMagdaReverbSpec();
@@ -50,17 +52,18 @@ const CompiledPluginSpec& getMagdaBellSpec();
 namespace {
 
 const CompiledPluginSpec* const kAllSpecs[] = {
-    &getMagdaFilterSpec(),     &getMagdaSaturatorSpec(),  &getMagdaDelaySpec(),
-    &getMagdaGrainDelaySpec(), &getMagdaGritSpec(),       &getMagdaMultibandSpec(),
-    &getMagdaPhaserSpec(),     &getMagdaCompressorSpec(), &getMagdaModSpec(),
-    &getMagdaChorusSpec(),     &getMagdaFlangerSpec(),    &getMagdaRingModSpec(),
-    &getMagdaFreqShiftSpec(),  &getMagdaLimiterSpec(),    &getMagdaGateExpanderSpec(),
-    &getMagdaClipperSpec(),    &getMagdaReverbSpec(),     &getMagdaEqSpec(),
-    &getMagdaDimensionSpec(),  &getMagdaPitchSpec(),      &getMagdaBitcrusherSpec(),
-    &getMagdaUtilitySpec(),    &getMagdaPolySynthSpec(),  &getMagdaFMSpec(),
-    &getMagdaKickSpec(),       &getMagdaSnareSpec(),      &getMagdaClapSpec(),
-    &getMagdaHatSpec(),        &getMagdaTomSpec(),        &getMagdaMarimbaSpec(),
-    &getMagdaDjembeSpec(),     &getMagdaBellSpec(),
+    &getMagdaFilterSpec(),        &getMagdaSaturatorSpec(),  &getMagdaDelaySpec(),
+    &getMagdaGrainDelaySpec(),    &getMagdaGritSpec(),       &getMagdaMultibandSpec(),
+    &getMagdaPhaserSpec(),        &getMagdaCompressorSpec(), &getMagdaModSpec(),
+    &getMagdaChorusSpec(),        &getMagdaFlangerSpec(),    &getMagdaRingModSpec(),
+    &getMagdaFreqShiftSpec(),     &getMagdaLimiterSpec(),    &getMagdaGateExpanderSpec(),
+    &getMagdaClipperSpec(),       &getMagdaReverbSpec(),     &getMagdaEqSpec(),
+    &getMagdaDimensionSpec(),     &getMagdaPitchSpec(),      &getMagdaBitcrusherSpec(),
+    &getMagdaUtilitySpec(),       &getMagdaPolySynthSpec(),  &getMagdaFMSpec(),
+    &getMagdaKickSpec(),          &getMagdaSnareSpec(),      &getMagdaClapSpec(),
+    &getMagdaHatSpec(),           &getMagdaTomSpec(),        &getMagdaMarimbaSpec(),
+    &getMagdaDjembeSpec(),        &getMagdaBellSpec(),
+    &getMagdaBusCompressorSpec(),  // DISABLETON
 };
 
 }  // namespace

@@ -64,6 +64,36 @@ PRESETS = {
             "Knee": 12.0, "Makeup": 1.0, "FBFF": 0.6,
         },
     },
+    ("Bus Compressor", "magda_bus_compressor"): {
+        # Ratio: 0 1.5:1, 1 2:1, 2 4:1, 3 10:1. Attack: 0 0.03 ms ... 6 30 ms.
+        # Release: 0 0.1 s, 1 0.2 s, 2 0.4 s, 3 0.6 s, 4 0.8 s, 5 1.2 s, 6 Auto.
+        "Drum Bus Glue": {
+            "Threshold": -18.0, "Ratio": 2, "Attack": 5, "Release": 6, "Makeup": 4.0,
+            "SC HPF": 80.0,
+        },
+        "Mix Bus Gentle": {
+            "Threshold": -12.0, "Ratio": 1, "Attack": 6, "Release": 6, "Makeup": 2.0,
+            "SC HPF": 60.0,
+        },
+        "Master Polish": {
+            "Threshold": -8.0, "Ratio": 0, "Attack": 6, "Release": 6, "Makeup": 1.0,
+            "Range": 3.0, "Soft Clip": 1,
+        },
+        "Parallel Slam": {
+            "Threshold": -35.0, "Ratio": 3, "Attack": 1, "Release": 0, "Makeup": 16.0,
+            "Mix": 0.4,
+        },
+        "Sidechain Pump": {
+            "Threshold": -30.0, "Ratio": 3, "Attack": 0, "Release": 1, "Range": 18.0,
+        },
+        "Snappy Drums": {
+            "Threshold": -20.0, "Ratio": 2, "Attack": 6, "Release": 0, "Makeup": 5.0,
+        },
+        "Vocal Glue": {
+            "Threshold": -16.0, "Ratio": 1, "Attack": 4, "Release": 2, "Makeup": 3.0,
+            "SC HPF": 150.0,
+        },
+    },
 }
 
 

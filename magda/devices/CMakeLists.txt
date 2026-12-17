@@ -15,6 +15,7 @@ add_library(magda_portable_devices STATIC
     faust/CompiledOversampler.cpp
     faust/FaustMetadataParser.cpp
     faust/effects/Bitcrusher.cpp
+    faust/effects/BusCompressor.cpp  # DISABLETON
     faust/effects/Chorus.cpp
     faust/effects/Clipper.cpp
     faust/effects/Compressor.cpp
