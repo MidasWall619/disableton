@@ -822,6 +822,11 @@ target_compile_definitions(magda_daw_app
     $<$<BOOL:${MAGDA_ALLOW_MULTIPLE_INSTANCES}>:MAGDA_ALLOW_MULTIPLE_INSTANCES=1>
 )
 
+# DISABLETON: cpp-httplib resolves host names through CFNetwork on iOS.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    target_link_libraries(magda_daw_app PRIVATE "-framework CFNetwork")
+endif()
+
 if(APPLE)
     # Do not let hosted plugins bind to MAGDA's statically linked JUCE symbols.
     target_link_options(magda_daw_app PRIVATE "-Wl,-exported_symbol,_main")
