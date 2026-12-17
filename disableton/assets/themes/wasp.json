@@ -145,9 +145,10 @@
     "transportTile": "#0C0812",
     "transportGlyph": "#E6CDF5",
     "transportTextDim": "#6A4D7A",
-    "transportChip": "#1E172B",
+    "transportChip": "#2A1D3B",
     "sessionToggleOn": "#3A2E12",
     "sessionToggleOnBorder": "#F2C94C",
-    "sessionToggleOnIcon": "#F2C94C"
+    "sessionToggleOnIcon": "#F2C94C",
+    "transportToggleOn": "#9A6E12"
   }
 }

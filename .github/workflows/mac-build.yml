@@ -129,9 +129,9 @@ jobs:
           APP="build/magda/daw/magda_daw_app_artefacts/Release/Disableton.app"
           mkdir -p screenshots
           open "$APP"
-          sleep 4
+          sleep 1.5
           screencapture -x screenshots/0-splash.png
-          sleep 41
+          sleep 43
           osascript -e 'tell application "Disableton" to activate' || true
           osascript -e 'tell application "System Events" to tell process "Disableton" to set position of window 1 to {0, 25}' || true
           osascript -e 'tell application "System Events" to tell process "Disableton" to set size of window 1 to {1900, 1050}' || true
