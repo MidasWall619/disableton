@@ -405,7 +405,7 @@ foreach(_magda_neutral_device IN ITEMS
         Bitcrusher Chorus Clipper Compressor Delay Dimension Filter Flanger
         FreqShift GateExpander GrainDelay Grit Mod Phaser Pitch Reverb RingMod
         Eq Limiter Multiband Saturator Utility
-        BusCompressor HybridReverb Echo AutoPan KitBus Overdrive Repeater Looper Resonators)  # DISABLETON
+        BusCompressor HybridReverb Echo AutoPan KitBus Overdrive Repeater Looper Resonators Tuner)  # DISABLETON
     list(APPEND _magda_neutral_base_device_sources
         "${CMAKE_CURRENT_SOURCE_DIR}/plugins/compiled/Magda${_magda_neutral_device}CompiledPlugin.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/plugins/compiled/Magda${_magda_neutral_device}CompiledPlugin.hpp"

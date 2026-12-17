@@ -36,6 +36,7 @@
 #include "devices/faust/effects/Reverb.hpp"
 #include "devices/faust/effects/RingMod.hpp"
 #include "devices/faust/effects/Saturator.hpp"
+#include "devices/faust/effects/Tuner.hpp"  // DISABLETON
 #include "devices/faust/effects/Utility.hpp"
 #include "devices/spectral/SpectralFx.hpp"
 #include "devices/tone/ToneGenerator.hpp"
@@ -62,6 +63,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::Repeater>(),       // DISABLETON
     device<faust::Looper>(),         // DISABLETON
     device<faust::Resonators>(),     // DISABLETON
+    device<faust::Tuner>(),          // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

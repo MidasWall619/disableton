@@ -92,8 +92,10 @@ app code.
 | `tests/dsp/test_spectral_tools.cpp` | Tests for both |
 | `magda/devices/faust/effects/Resonators.*`, `MagdaResonatorsCompiledPlugin.*`, `CompiledResonatorsView.*` | Our Resonators: five tuned strings in a chord, decay, brightness, spread (browser: Filter) |
 | `tests/dsp/test_resonators.cpp` | Tests for the Resonators |
+| `magda/devices/faust/effects/Tuner.*`, `MagdaTunerCompiledPlugin.*`, `CompiledTunerView.*` | Our Tuner: YIN pitch detection, note and cents needle, reference A, mute (browser: Utility) |
+| `tests/dsp/test_tuner.cpp` | Tests for the Tuner |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper; Freeze; the Vocoder; the Resonators |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper; Freeze; the Vocoder; the Resonators; the Tuner |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
