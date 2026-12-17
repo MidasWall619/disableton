@@ -89,6 +89,8 @@ void ScaleBlockComponent::mouseExit(const juce::MouseEvent& /*e*/) {
 // ScaleChordsPopup
 // ============================================================================
 
+ScaleChordsPopup::~ScaleChordsPopup() = default;
+
 ScaleChordsPopup::ScaleChordsPopup(magda::music::ScaleWithChords scale) : scale_(std::move(scale)) {
     setName("ScaleChordsPopup");
 

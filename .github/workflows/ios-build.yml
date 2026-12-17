@@ -52,12 +52,19 @@ jobs:
           git -C third_party/faust submodule update --init --depth 1 libraries
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
-      - name: Install build tools
-        timeout-minutes: 15
+      # Homebrew has no Intel bottles any more and compiles ccache from source for over 15
+      # minutes, so this takes ccache's own Mac release instead. Ninja is already on the runner.
+      - name: Install ccache
+        timeout-minutes: 5
         env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: brew install ninja ccache
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ccache-dl && cd ccache-dl
+          gh release download --repo ccache/ccache --pattern '*darwin*.tar.gz'
+          tar xzf ./*.tar.gz
+          sudo cp ./*/ccache /usr/local/bin/ccache
+          ccache --version | head -1
+          ninja --version
 
       # The Faust compiler turns the built-in devices' .dsp files into C++ during the build, so it
       # has to run on this Mac, not on the phone.

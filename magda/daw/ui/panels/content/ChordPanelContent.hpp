@@ -67,6 +67,8 @@ class ScaleBlockComponent : public juce::Component {
 class ScaleChordsPopup : public juce::Component {
   public:
     ScaleChordsPopup(magda::music::ScaleWithChords scale);
+    // DISABLETON: out of line, where ChordBlockComponent is complete (Android's libc++ insists).
+    ~ScaleChordsPopup() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
