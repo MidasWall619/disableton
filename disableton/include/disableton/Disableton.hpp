@@ -16,6 +16,8 @@ namespace disableton {
 inline constexpr bool kShowAIChat = false;
 /// "Split into Stems" stays out of the clip menu.
 inline constexpr bool kShowStemSeparation = false;
+/// The footer's Local LLM and Sample Analyzer status icons stay hidden: both are off in our builds.
+inline constexpr bool kShowLocalModelStatus = false;
 /// No automatic or manual check for MAGDA releases, so it never offers to replace our app.
 inline constexpr bool kCheckForUpdates = false;
 

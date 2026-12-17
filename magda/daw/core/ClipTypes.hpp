@@ -84,7 +84,9 @@ enum class ClipPlaybackRequest { Play, Stop };
  */
 enum class LaunchMode {
     Trigger,  // Play from start, stop on re-trigger or stop command
-    Toggle    // Click to start, click again to stop
+    Toggle,   // Click to start, click again to stop
+    // DISABLETON: Live's Gate. Saved as 2, so MAGDA itself can't open a song that uses it.
+    Gate  // Plays while the launch button is held, stops on release
 };
 
 /**
@@ -129,6 +131,8 @@ inline const char* getLaunchModeName(LaunchMode mode) {
             return "Trigger";
         case LaunchMode::Toggle:
             return "Toggle";
+        case LaunchMode::Gate:
+            return "Gate";
     }
     return "Unknown";
 }

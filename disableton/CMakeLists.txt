@@ -7,8 +7,10 @@ target_include_directories(disableton_extension PUBLIC ${CMAKE_CURRENT_SOURCE_DI
 
 # DISABLETON=1 turns on the few small, marked changes inside MAGDA's files (see README.md),
 # for MAGDA's app code and everything built on it.
-target_compile_definitions(magda_daw PUBLIC DISABLETON=1)
-target_include_directories(magda_daw PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+foreach(target magda_engine magda_daw)
+    target_compile_definitions(${target} PUBLIC DISABLETON=1)
+    target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+endforeach()
 
 magda_add_extension(disableton_extension)
 magda_add_extension_tests(tests/test_disableton.cpp)

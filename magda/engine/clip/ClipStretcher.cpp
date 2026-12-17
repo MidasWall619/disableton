@@ -13,6 +13,9 @@
 
 #include "core/TimeStretchModes.hpp"
 #include "io/SourceReaders.hpp"
+#if DISABLETON
+    #include "disableton/BeatsStretcher.hpp"
+#endif
 
 namespace magda::engine {
 
@@ -686,6 +689,15 @@ std::unique_ptr<ClipStretcher> makeStretcher(const StretchSetup& setup) {
         std::abs(setup.nominalRate - 1.0) < 1.0e-9)
         return nullptr;
 
+#if DISABLETON  // Live's Beats warping (disableton/include/disableton/BeatsStretcher.hpp)
+    // Beats plays slices at their own speed, so it can't transpose: a pitch change keeps
+    // Signalsmith.
+    if (setup.mode == disableton::kBeatsStretchMode)
+        return std::abs(setup.semitones) < 0.001f
+                   ? std::unique_ptr<ClipStretcher>(
+                         std::make_unique<disableton::BeatsClipStretcher>(setup))
+                   : std::make_unique<SignalsmithClipStretcher>(setup);
+#endif
     switch (setup.mode) {
         case time_stretch_mode::kSignalsmith:
             return std::make_unique<SignalsmithClipStretcher>(setup);

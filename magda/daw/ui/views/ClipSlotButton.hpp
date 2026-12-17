@@ -120,6 +120,17 @@ class ClipSlotButton : public juce::TextButton {
                     menu.addItem(5, "Copy");
                     menu.addItem(6, "Cut");
                     menu.addItem(8, "Duplicate");
+#if DISABLETON  // Live's launch modes, Gate included (disableton/README.md)
+                    if (const auto* clip = ClipManager::getInstance().getClip(clipId)) {
+                        juce::PopupMenu launchMenu;
+                        for (auto mode :
+                             {LaunchMode::Trigger, LaunchMode::Gate, LaunchMode::Toggle})
+                            launchMenu.addItem(kLaunchModeItemBase + static_cast<int>(mode),
+                                               getLaunchModeName(mode), true,
+                                               clip->launchMode == mode);
+                        menu.addSubMenu("Launch Mode", launchMenu);
+                    }
+#endif
                 }
                 bool hasClipboard = ClipManager::getInstance().hasClipsInClipboard();
                 menu.addItem(7, "Paste", hasClipboard);
@@ -134,6 +145,13 @@ class ClipSlotButton : public juce::TextButton {
             menu.showMenuAsync(juce::PopupMenu::Options(), [safeThis](int result) {
                 if (!safeThis)
                     return;
+#if DISABLETON
+                if (result >= kLaunchModeItemBase && result <= kLaunchModeItemBase + 2) {
+                    ClipManager::getInstance().setClipLaunchMode(
+                        safeThis->clipId, static_cast<LaunchMode>(result - kLaunchModeItemBase));
+                    return;
+                }
+#endif
                 if (result == 1 && safeThis->onCreateMidiClip)
                     safeThis->onCreateMidiClip();
                 else if (result == 2 && safeThis->onAddScene)
@@ -153,10 +171,24 @@ class ClipSlotButton : public juce::TextButton {
             });
             return;
         }
+#if DISABLETON  // Gate: the clip launches on press and stops on release, as in Live
+        if (isGateLaunch(event)) {
+            gateHeld_ = true;
+            if (onPlayButtonClick)
+                onPlayButtonClick();
+        }
+#endif
         juce::TextButton::mouseDown(event);
     }
 
     void mouseUp(const juce::MouseEvent& event) override {
+#if DISABLETON
+        if (gateHeld_) {
+            gateHeld_ = false;
+            ClipManager::getInstance().stopClip(clipId);
+            return;
+        }
+#endif
         if (!event.mouseWasClicked())
             return;
 
@@ -215,6 +247,21 @@ class ClipSlotButton : public juce::TextButton {
     void clicked() override {
         // Handled by mouseUp instead
     }
+
+#if DISABLETON
+    static constexpr int kLaunchModeItemBase = 100;
+
+    /** @brief A left press on the launch strip of a clip whose launch mode is Gate. */
+    bool isGateLaunch(const juce::MouseEvent& event) const {
+        if (isGroupSlot || isClosedSlot || !hasClip || !event.mods.isLeftButtonDown() ||
+            event.getPosition().getX() >= PLAY_BUTTON_WIDTH)
+            return false;
+        const auto* clip = ClipManager::getInstance().getClip(clipId);
+        return clip != nullptr && clip->launchMode == LaunchMode::Gate;
+    }
+
+    bool gateHeld_ = false;
+#endif
 
     void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
                      bool /*shouldDrawButtonAsDown*/) override {

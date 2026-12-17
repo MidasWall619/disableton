@@ -3,15 +3,20 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "disableton/Automation.hpp"
+#include "disableton/BeatsStretcher.hpp"
 #include "disableton/Disableton.hpp"
 #include "disableton/LiveKeymap.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "magda/daw/core/AutomationManager.hpp"
+#include "magda/daw/core/ClipManager.hpp"
 #include "magda/daw/core/Config.hpp"
+#include "magda/daw/core/TimeStretchModes.hpp"
 #include "magda/daw/core/TrackManager.hpp"
 #include "magda/daw/core/TrackPropertyCommands.hpp"
 #include "magda/daw/core/UndoManager.hpp"
@@ -181,6 +186,139 @@ TEST_CASE("Moving an automated control overrides it until re-enabled", "[disable
     }
     automation.clearTouchBaseline(target);
     automation.clearAll();
+}
+
+TEST_CASE("A session clip can use Live's Gate launch mode", "[disableton][clips]") {
+    TrackFixture fixture;
+    auto& clips = ClipManager::getInstance();
+    clips.clearAllClips();
+    const auto trackId = TrackManager::getInstance().createTrack("T");
+    const auto clipId = clips.createMidiClipBeats(trackId, 0.0, 4.0, ClipView::Session);
+
+    CHECK(juce::String(getLaunchModeName(LaunchMode::Gate)) == "Gate");
+    clips.setClipLaunchMode(clipId, LaunchMode::Gate);
+    CHECK(clips.getClip(clipId)->launchMode == LaunchMode::Gate);
+    // Saved as 2, after MAGDA's Trigger (0) and Toggle (1), which keep their numbers.
+    CHECK(static_cast<int>(LaunchMode::Gate) == 2);
+    CHECK(static_cast<int>(LaunchMode::Toggle) == 1);
+    clips.clearAllClips();
+}
+
+namespace {
+
+/// A drum-like loop: a sharp decaying hit every @p spacing samples.
+juce::AudioBuffer<float> drumLoop(int length, int spacing, double sampleRate) {
+    juce::AudioBuffer<float> loop(2, length);
+    loop.clear();
+    juce::Random random(42);
+    for (int start = 0; start < length; start += spacing)
+        for (int i = 0; i < spacing && start + i < length; ++i) {
+            const auto envelope = std::exp(-static_cast<float>(i) / (0.03f * sampleRate));
+            const auto tone =
+                std::sin(2.0 * juce::MathConstants<double>::pi * 180.0 * i / sampleRate);
+            const auto value = envelope * (0.6f * static_cast<float>(tone) +
+                                           0.3f * (random.nextFloat() * 2.0f - 1.0f));
+            loop.setSample(0, start + i, value);
+            loop.setSample(1, start + i, value);
+        }
+    return loop;
+}
+
+/// Plays @p source through Beats at @p rate the way a voice drives a stretcher, cell by cell.
+juce::AudioBuffer<float> playBeats(const juce::AudioBuffer<float>& source, double rate,
+                                   int outputLength, double sampleRate) {
+    magda::engine::StretchSetup setup;
+    setup.mode = disableton::kBeatsStretchMode;
+    setup.sampleRate = sampleRate;
+    setup.nominalRate = rate;
+    setup.peakRate = rate;
+    disableton::BeatsClipStretcher beats(setup);
+    const auto latency = beats.outputLatencySamples();
+    const auto heard = [&](std::int64_t out) {
+        return std::min<std::int64_t>(static_cast<std::int64_t>(std::llround(out * rate)),
+                                      source.getNumSamples());
+    };
+
+    const auto windowEnd = heard(latency);
+    beats.primeFromWindow(
+        juce::dsp::AudioBlock<const float>(source).getSubBlock(0, static_cast<size_t>(windowEnd)),
+        rate);
+
+    juce::AudioBuffer<float> output(2, outputLength);
+    output.clear();
+    constexpr int cell = magda::engine::kStretchCellSamples;
+    for (int at = 0; at + cell <= outputLength; at += cell) {
+        const auto from = heard(at + latency);
+        const auto to = heard(at + latency + cell);
+        auto in = juce::dsp::AudioBlock<const float>(source).getSubBlock(
+            static_cast<size_t>(from), static_cast<size_t>(to - from));
+        auto out = juce::dsp::AudioBlock<float>(output).getSubBlock(static_cast<size_t>(at),
+                                                                    static_cast<size_t>(cell));
+        beats.process(in, 0.0, rate, out);
+    }
+    return output;
+}
+
+/// Where each hit starts: the first sample past half the loudest, after a quiet stretch.
+std::vector<int> hitStarts(const juce::AudioBuffer<float>& audio, double sampleRate) {
+    const auto peak = audio.getMagnitude(0, 0, audio.getNumSamples());
+    std::vector<int> starts;
+    int quiet = 0;
+    const auto quietNeeded = static_cast<int>(0.02 * sampleRate);
+    for (int i = 0; i < audio.getNumSamples(); ++i) {
+        const auto level = std::abs(audio.getSample(0, i));
+        if (level > 0.5f * peak && quiet >= quietNeeded)
+            starts.push_back(i);
+        quiet = level < 0.05f * peak ? quiet + 1 : (level > 0.5f * peak ? 0 : quiet);
+    }
+    return starts;
+}
+
+}  // namespace
+
+TEST_CASE("Beats warping keeps drum hits sharp and on time", "[disableton][beats]") {
+    constexpr double sampleRate = 44100.0;
+    constexpr int spacing = 11025;  // a hit every quarter second
+    const auto loop = drumLoop(spacing * 16, spacing, sampleRate);
+    const auto loopPeak = loop.getMagnitude(0, 0, loop.getNumSamples());
+
+    for (const double speed : {0.8, 1.0, 1.25}) {
+        CAPTURE(speed);
+        // Speed is how fast the song runs against the file: 0.8 reads the file slower.
+        const auto played =
+            playBeats(loop, speed, static_cast<int>(spacing * 10 / speed), sampleRate);
+        const auto starts = hitStarts(played, sampleRate);
+        REQUIRE(starts.size() >= 8);
+
+        const auto tolerance = static_cast<int>(0.003 * sampleRate);
+        for (std::size_t hit = 1; hit < 8; ++hit) {
+            CAPTURE(hit);
+            const auto expected = static_cast<int>(std::lround(hit * spacing / speed));
+            const auto found = *std::min_element(starts.begin(), starts.end(), [&](int a, int b) {
+                return std::abs(a - expected) < std::abs(b - expected);
+            });
+            CHECK(std::abs(found - expected) <= tolerance);
+            // Sharp: the hit reaches its full level within a few milliseconds, as in the file.
+            const auto attack = static_cast<int>(0.004 * sampleRate);
+            CHECK(played.getMagnitude(0, found, attack) >= 0.8f * loopPeak);
+        }
+    }
+}
+
+TEST_CASE("Beats is offered and saved as its own warp mode", "[disableton][beats]") {
+    CHECK(disableton::kBeatsStretchMode != magda::time_stretch_mode::kDisabled);
+    CHECK(disableton::kBeatsStretchMode != magda::time_stretch_mode::kSignalsmith);
+    magda::engine::StretchSetup setup;
+    setup.mode = disableton::kBeatsStretchMode;
+    setup.nominalRate = 0.8;
+    setup.peakRate = 0.8;
+    auto stretcher = magda::engine::makeStretcher(setup);
+    REQUIRE(stretcher != nullptr);
+    CHECK(dynamic_cast<disableton::BeatsClipStretcher*>(stretcher.get()) != nullptr);
+
+    setup.semitones = 3.0f;  // Beats can't transpose, so a pitch change keeps Signalsmith
+    auto transposed = magda::engine::makeStretcher(setup);
+    CHECK(dynamic_cast<disableton::BeatsClipStretcher*>(transposed.get()) == nullptr);
 }
 
 TEST_CASE("Disableton names itself through the edition", "[disableton]") {

@@ -266,7 +266,9 @@ endforeach()
 
 set(MAGDA_ENGINE_ALLOWED_QUOTED_PREFIXES
     "core/" "clip/" "param/" "plan/" "exec/" "transport/" "io/" "tap/" "analysis/"
-    "launch/" "insert/" "trace/")
+    "launch/" "insert/" "trace/"
+    # DISABLETON: our engine code (disableton/include/disableton), which follows the same rules.
+    "disableton/")
 
 file(GLOB_RECURSE MAGDA_ENGINE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"

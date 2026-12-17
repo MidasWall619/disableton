@@ -11,6 +11,8 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/LiveKeymap.hpp` | Live's default keys, for the commands MAGDA also has |
 | `include/disableton/TrackActivators.hpp` | Which tracks F1 to F8 switch on and off |
 | `include/disableton/Automation.hpp` | Re-Enable Automation |
+| `include/disableton/BeatsStretcher.hpp` | Beats warping for drums, with its hit detector |
+| `include/disableton/StretchModes.hpp` | The project-file number for the Beats warp mode (1001) |
 | `assets/app_icon.png` | Our icon (1024x1024) |
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
@@ -33,6 +35,12 @@ app code.
 | `magda/daw/core/TrackPropertyCommands.hpp` | Soloing a track unsolos the others unless Cmd is held (undo restores them) |
 | `magda/daw/core/TrackManager.cpp` | Arming a track disarms the others unless Cmd is held |
 | `magda/daw/core/AutomationManager.cpp` | Moving an automated control by hand switches its lane off (override) |
+| `magda/daw/core/ClipTypes.hpp` | A Gate launch mode, saved as 2 |
+| `magda/daw/ui/views/ClipSlotButton.hpp` | Launch Mode in the session clip's right-click menu; Gate plays while held |
+| `magda/engine/clip/ClipStretcher.cpp` | The Beats warp mode picks our stretcher |
+| `magda/engine/CMakeLists.txt` | The engine may include `disableton/` headers |
+| `magda/daw/ui/panels/content/inspector/clip/ClipInspectorSections.cpp`, `AudioClipPropertiesContent.cpp` | "Beats" in the warp mode menus |
+| `magda/daw/ui/panels/FooterBar.cpp` | No Local LLM / Sample Analyzer status icons |
 | `tests/ui/test_panel_tab_persistence.cpp` | Those tests still drive MAGDA's layout with its AI chat tab |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
@@ -75,3 +83,11 @@ mode; MAGDA adds a marker).
   automation from playing: the lane switches off and the control turns grey. Transport >
   Re-Enable Automation switches every overridden lane back on. A click that moves nothing
   overrides nothing, and Write, Touch and Latch recording work as before.
+- **Gate launch.** Right-click a session clip, Launch Mode > Gate. The clip plays while you hold
+  its launch button and stops when you let go. Trigger and Toggle are in the same menu.
+- **Beats warping.** Pick "Beats" as a clip's warp (stretch) mode. Each drum hit plays at its own
+  speed, starting where the song's tempo puts it, so hits stay sharp slower or faster than the
+  file. Slower leaves a short gap after each hit; faster cuts each hit short with a quick fade.
+  Hits are found as the audio plays, nothing to analyse first. It adds half a second of latency,
+  which the engine lines up with the other tracks, and it can't transpose: a clip with a pitch
+  change falls back to Signalsmith. Songs that use Beats or Gate won't open the same in MAGDA.

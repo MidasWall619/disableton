@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "FooterBar.hpp"
+#if DISABLETON
+    #include "disableton/Disableton.hpp"
+#endif
 
 #include <BinaryData.h>
 
@@ -338,7 +341,12 @@ void FooterBar::resized() {
     for (auto& button : localModelButtons_) {
         if (button == nullptr)
             continue;
+#if DISABLETON  // local AI and the sample analyser are off
+                // (disableton/include/disableton/Disableton.hpp)
+        if (hasModelRoom && disableton::kShowLocalModelStatus) {
+#else
         if (hasModelRoom) {
+#endif
             button->setBounds(modelX, modelY, kLocalModelButtonSize, kLocalModelButtonSize);
             button->setVisible(true);
             modelX += kLocalModelButtonSize + kLocalModelGap;

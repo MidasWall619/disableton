@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
+#if DISABLETON
+    #include "disableton/StretchModes.hpp"
+#endif
 #include <cmath>
 
 #include "../../../../../audio/AudioThumbnailManager.hpp"
@@ -669,6 +672,9 @@ void ClipInspector::initWarpSection() {
     stretchModeCombo_.addItem("Signalsmith", time_stretch_mode::kSignalsmith + 1);
     stretchModeCombo_.addItem("SoundTouch", time_stretch_mode::kSoundTouchNormal + 1);
     stretchModeCombo_.addItem("SoundTouch HQ", time_stretch_mode::kSoundTouchBetter + 1);
+#if DISABLETON  // Live's Beats warping (disableton/include/disableton/StretchModes.hpp)
+    stretchModeCombo_.addItem("Beats", disableton::kBeatsStretchMode + 1);
+#endif
     stretchModeCombo_.setSelectedId(1, juce::dontSendNotification);
     stretchModeCombo_.setTooltip("Stretch engine");
     stretchModeCombo_.onChange = [this]() {
