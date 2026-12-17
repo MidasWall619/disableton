@@ -94,6 +94,76 @@ PRESETS = {
             "SC HPF": 150.0,
         },
     },
+    ("Hybrid Reverb", "magda_hybrid_reverb"): {
+        # Routing: 0 Serial, 1 Parallel, 2 Algorithm, 3 Convolution. Space: 0 Small Room,
+        # 1 Studio, 2 Chamber, 3 Concert Hall, 4 Cathedral, 5 Cave, 6 Plate, 7 Spring, 8 Tunnel.
+        "Vocal Plate": {
+            "Routing": 3, "Space": 6, "Predelay": 25.0, "Low Cut": 150.0, "High Cut": 10000.0,
+            "Mix": 0.25,
+        },
+        "Drum Room": {
+            "Routing": 1, "Space": 0, "Blend": 0.3, "Size": 25.0, "Decay": 0.8, "Predelay": 0.0,
+            "Mix": 0.2,
+        },
+        "Big Hall": {
+            "Routing": 0, "Space": 3, "Blend": 0.5, "Size": 80.0, "Decay": 4.5, "Predelay": 30.0,
+            "Mix": 0.3,
+        },
+        "Cathedral Wash": {
+            "Routing": 1, "Space": 4, "Blend": 0.6, "Size": 100.0, "Decay": 9.0,
+            "Modulation": 40.0, "Mix": 0.4,
+        },
+        "Endless Pad": {
+            "Routing": 2, "Size": 90.0, "Decay": 20.0, "Diffusion": 90.0, "Modulation": 60.0,
+            "Damping": 50.0, "Mix": 0.5,
+        },
+        "Spring Tank": {
+            "Routing": 3, "Space": 7, "Low Cut": 200.0, "High Cut": 6000.0, "Mix": 0.3,
+        },
+        "Tunnel Echo": {"Routing": 3, "Space": 8, "Mix": 0.3},
+        "Ducked Vocal Hall": {
+            "Routing": 0, "Space": 3, "Decay": 3.0, "Ducking": 60.0, "Predelay": 40.0,
+            "Mix": 0.3,
+        },
+        "Cave Drips": {
+            "Routing": 1, "Space": 5, "Blend": 0.4, "Decay": 5.0, "Damping": 70.0, "Mix": 0.35,
+        },
+        "Tight Studio": {"Routing": 3, "Space": 1, "Mix": 0.18},
+        "Long Shimmer Tail": {
+            "Routing": 2, "Decay": 15.0, "Modulation": 80.0, "Damping": 10.0,
+            "High Cut": 16000.0, "Width": 160.0, "Mix": 0.35,
+        },
+        "Chamber Blend": {
+            "Routing": 1, "Space": 2, "Blend": 0.5, "Decay": 2.0, "Mix": 0.25,
+        },
+    },
+    ("Reverb", "magda_reverb"): {
+        # Engine: 0 Plate, 1 Hall, 2 Room. Decay and Damping run 0 to 100.
+        "Small Room": {
+            "Engine": 2, "Decay": 25.0, "Damping": 40.0, "Predelay": 5.0, "Mix": 0.2,
+        },
+        "Vocal Plate": {
+            "Engine": 0, "Decay": 45.0, "Damping": 30.0, "Predelay": 30.0, "Low Cut": 150.0,
+            "Mix": 0.25,
+        },
+        "Bright Plate": {
+            "Engine": 0, "Decay": 55.0, "Damping": 10.0, "High Cut": 16000.0, "Mix": 0.25,
+        },
+        "Large Hall": {
+            "Engine": 1, "Decay": 70.0, "Damping": 35.0, "Predelay": 35.0, "Mix": 0.3,
+        },
+        "Dark Hall": {
+            "Engine": 1, "Decay": 65.0, "Damping": 75.0, "High Cut": 5000.0, "Mix": 0.3,
+        },
+        "Drum Ambience": {
+            "Engine": 2, "Decay": 15.0, "Damping": 50.0, "Predelay": 0.0, "Low Cut": 120.0,
+            "Mix": 0.15,
+        },
+        "Wide Hall": {"Engine": 1, "Decay": 60.0, "Width": 180.0, "Mix": 0.3},
+        "Snare Plate": {
+            "Engine": 0, "Decay": 35.0, "Damping": 20.0, "Low Cut": 250.0, "Mix": 0.3,
+        },
+    },
 }
 
 

@@ -16,6 +16,8 @@
 
 #include "devices/faust/effects/BusCompressor.hpp"
 #include "devices/faust/effects/Compressor.hpp"
+#include "devices/faust/effects/HybridReverb.hpp"
+#include "devices/faust/effects/Reverb.hpp"
 
 namespace {
 
@@ -27,6 +29,9 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::Compressor::xmlTypeName, [] { return std::make_unique<faust::Compressor>(); }},
             {faust::BusCompressor::xmlTypeName,
              [] { return std::make_unique<faust::BusCompressor>(); }},
+            {faust::HybridReverb::xmlTypeName,
+             [] { return std::make_unique<faust::HybridReverb>(); }},
+            {faust::Reverb::xmlTypeName, [] { return std::make_unique<faust::Reverb>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;

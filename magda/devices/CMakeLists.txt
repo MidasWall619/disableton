@@ -28,6 +28,7 @@ add_library(magda_portable_devices STATIC
     faust/effects/FreqShift.cpp
     faust/effects/GateExpander.cpp
     faust/effects/GrainDelay.cpp
+    faust/effects/HybridReverb.cpp  # DISABLETON
     faust/effects/Grit.cpp
     faust/effects/Limiter.cpp
     faust/effects/Mod.cpp

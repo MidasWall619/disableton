@@ -45,6 +45,7 @@ const CompiledPresentationSpec& getExternalInsertPresentation();
 const CompiledPresentationSpec& getKeysPresentation();
 // DISABLETON
 const CompiledPresentationSpec& getMagdaBusCompressorPresentation();
+const CompiledPresentationSpec& getMagdaHybridReverbPresentation();
 
 namespace {
 
@@ -84,6 +85,7 @@ std::span<const CompiledPresentationSpec* const> builtIns() {
         &getExternalInsertPresentation(),
         &getKeysPresentation(),
         &getMagdaBusCompressorPresentation(),  // DISABLETON
+        &getMagdaHybridReverbPresentation(),   // DISABLETON
     };
     return {kAllPresentations, std::size(kAllPresentations)};
 }

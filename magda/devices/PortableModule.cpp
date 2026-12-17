@@ -20,6 +20,7 @@
 #include "devices/faust/effects/GateExpander.hpp"
 #include "devices/faust/effects/GrainDelay.hpp"
 #include "devices/faust/effects/Grit.hpp"
+#include "devices/faust/effects/HybridReverb.hpp"  // DISABLETON
 #include "devices/faust/effects/Limiter.hpp"
 #include "devices/faust/effects/Mod.hpp"
 #include "devices/faust/effects/Multiband.hpp"
@@ -46,6 +47,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
      []() -> std::unique_ptr<magda::sdk::Device> { return std::make_unique<ToneGenerator>(); }},
     device<faust::Bitcrusher>(),
     device<faust::BusCompressor>(),  // DISABLETON
+    device<faust::HybridReverb>(),   // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),
