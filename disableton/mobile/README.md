@@ -29,6 +29,21 @@ app as one native library, `libjuce_jni.so`, built by the repository's own `CMak
 JUCE's CMake support doesn't cover Android apps, so this stands in for the Projucer's exporter.
 The NDK has no libxml2, so Android builds one from source (top-level `CMakeLists.txt`).
 
+## Game controller (Android, AYN Thor)
+
+`src/AndroidGamepad.cpp` and `GamepadActivity.java` make the built-in controller a MIDI input
+named "Game Controller", on channel 1, learnable like any port (`include/disableton/GamepadMidi.hpp`):
+
+| Control | MIDI |
+| --- | --- |
+| A, B, X, Y | Notes 36, 38, 42, 46 (kick, snare, closed hat, open hat) |
+| L1, R1, L2, R2, L3 | Notes 39, 49, 45, 50, 37 |
+| Left stick | Pitch bend sideways; CC 1 up, CC 2 down |
+| Right stick | CC 16 (X), CC 17 (Y), centred at 64 |
+| Analog triggers | CC 18, CC 19 |
+| R3 | Kept for switching the bottom screen (mixer / browser) |
+| D-pad, Start, Select | Ordinary keys |
+
 ## USB keyboard and MIDI
 
 A class-compliant USB MIDI keyboard plugs straight into a USB-C iPhone (15 or newer) or, through

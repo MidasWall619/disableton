@@ -14,3 +14,10 @@ endforeach()
 
 magda_add_extension(disableton_extension)
 magda_add_extension_tests(tests/test_disableton.cpp)
+
+# The Android game controller as a MIDI input (mobile/README.md). Built into the app itself:
+# Java finds its JNI functions by name, and a static library would let the linker drop them.
+if(ANDROID)
+    target_sources(magda_daw_app PRIVATE src/AndroidGamepad.cpp)
+    target_include_directories(magda_daw_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+endif()

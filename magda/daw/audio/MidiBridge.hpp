@@ -70,6 +70,13 @@ inline juce::String qwertyMidiDeviceId() {
     return "vmidiin_" + juce::String::toHexString(juce::String(kQwertyMidiDeviceName).hashCode());
 }
 
+/// DISABLETON: the game controller on Android devices such as the AYN Thor.
+inline constexpr const char* kGamepadMidiDeviceName = "Game Controller";
+
+inline juce::String gamepadMidiDeviceId() {
+    return "vmidiin_" + juce::String::toHexString(juce::String(kGamepadMidiDeviceName).hashCode());
+}
+
 /**
  * @brief Where live MIDI goes: the engine that renders it (#2579).
  *
@@ -361,6 +368,11 @@ class MidiBridge : public juce::MidiInputCallback {
      * fan it out to the UI via broadcastSynthesizedNote.
      */
     void playQwertyNote(int note, int velocity, bool isNoteOn);
+
+    /// DISABLETON: a message from an input the app itself makes (the Android game controller):
+    /// played, MIDI-learnable and shown in the monitor like a hardware port's.
+    void pushVirtualMidi(const juce::String& deviceId, const juce::String& deviceName,
+                         const juce::MidiMessage& message);
 
     /// Enables or disables the virtual QWERTY input.
     void setQwertyEnabled(bool enabled);

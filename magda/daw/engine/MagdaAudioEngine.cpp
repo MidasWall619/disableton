@@ -197,6 +197,9 @@ bool MagdaAudioEngine::initialize() {
     // system's MIDI list never holds it, so it is registered as virtual or a
     // device scan would take it back out of every "all" route.
     host_->registerVirtualMidiSource(qwertyMidiDeviceId());
+#if JUCE_ANDROID  // DISABLETON: the game controller plays and maps like a MIDI port
+    host_->registerVirtualMidiSource(gamepadMidiDeviceId());
+#endif
 
     // The only interface, and the headless CLI renders offline without it.
     host_->setHardwareOutputProvider([this] { return hardwareCatalog(*audioIO_, false); });
@@ -215,6 +218,9 @@ bool MagdaAudioEngine::initialize() {
         std::vector<MidiDeviceInfo> devices;
         if (MidiBridge::getInstance().isQwertyEnabled())
             devices.emplace_back(qwertyMidiDeviceId(), kQwertyMidiDeviceName, /*enabled=*/true);
+#if JUCE_ANDROID  // DISABLETON
+        devices.emplace_back(gamepadMidiDeviceId(), kGamepadMidiDeviceName, /*enabled=*/true);
+#endif
         return devices;
     });
     api_->setMidiBridge(&midi);

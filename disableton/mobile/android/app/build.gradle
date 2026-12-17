@@ -68,6 +68,7 @@ android {
                 new File(juceModules, "juce_core/native/javacore/init"),
                 new File(juceModules, "juce_core/native/javacore/app"),
                 new File(juceModules, "juce_gui_basics/native/javaopt/app"),
+                file("src/main/java"),
             ]
         }
     }

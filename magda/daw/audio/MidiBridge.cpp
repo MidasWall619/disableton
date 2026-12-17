@@ -672,6 +672,46 @@ void MidiBridge::playQwertyNote(int note, int velocity, bool isNoteOn) {
     broadcastSynthesizedNote(qwertyMidiDeviceId(), note, velocity, isNoteOn);
 }
 
+void MidiBridge::pushVirtualMidi(const juce::String& deviceId, const juce::String& deviceName,
+                                 const juce::MidiMessage& message) {
+    if (isShuttingDown_.load(std::memory_order_acquire))
+        return;
+
+    {
+        juce::ScopedLock lock(rawMidiListenersLock_);
+        for (auto* listener : rawMidiListeners_)
+            if (listener)
+                listener->onRawMidi(deviceId, deviceName, message);
+    }
+
+    if (auto* sink = liveSink_.load(std::memory_order_acquire))
+        sink->pushMidi(deviceId, message);
+
+    MidiEventEntry entry;
+    entry.deviceName = deviceName;
+    entry.channel = message.getChannel();
+    entry.timestamp = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+    if (message.isNoteOnOrOff()) {
+        entry.type = message.isNoteOn() ? MidiEventEntry::NoteOn : MidiEventEntry::NoteOff;
+        entry.data1 = message.getNoteNumber();
+        entry.data2 = message.getVelocity();
+    } else if (message.isController()) {
+        entry.type = MidiEventEntry::CC;
+        entry.data1 = message.getControllerNumber();
+        entry.data2 = message.getControllerValue();
+    } else if (message.isPitchWheel()) {
+        entry.type = MidiEventEntry::PitchBend;
+        entry.pitchBendValue = message.getPitchWheelValue();
+    } else {
+        entry.type = MidiEventEntry::Other;
+    }
+    globalEventQueue_.push(entry);
+
+    if (message.isNoteOnOrOff())
+        broadcastSynthesizedNote(deviceId, message.getNoteNumber(), message.getVelocity(),
+                                 message.isNoteOn());
+}
+
 void MidiBridge::setQwertyEnabled(bool enabled) {
     qwertyEnabled_ = enabled;
 }
