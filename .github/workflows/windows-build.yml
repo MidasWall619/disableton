@@ -91,8 +91,9 @@ jobs:
           echo "eurorack_sha=$(git -C third_party/eurorack rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "compiler=${VCToolsVersion:-unknown}" >> "$GITHUB_OUTPUT"
 
+      # Saved even when a later step fails, so a retry doesn't recompile everything.
       - name: Restore compile cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-windows-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
@@ -132,12 +133,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build
+        id: build
         shell: powershell
         run: |
           ccache -z
           cmake --build build --target magda_plugin_scanner magda_daw_app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ccache -s
+
+      - name: Save compile cache
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-windows-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
 
       # The zip holds everything the build placed next to Disableton.exe (DLLs, sounds, presets,
       # translations...), the plug-in scanner, and Microsoft's C++ runtime installer for PCs
