@@ -107,8 +107,7 @@ class DisabletonExtension final : public magda::extensions::Extension,
     }
 
     magda::MenuManager::ContributionId transportItems_ = 0;
-
-    magda::ContributionId controllerItems_{};
+    magda::MenuManager::ContributionId controllerItems_ = 0;
 };
 
 [[maybe_unused]] const bool registered =
