@@ -3,6 +3,7 @@
 
 #include "Mascot.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "BinaryData.h"
@@ -104,6 +105,9 @@ void Mascot::resized() {
     ringArea_ = placedRing_.getBounds()
                     .expanded(static_cast<float>(ringGlow_ + 1))
                     .getSmallestIntegerContainer();
+#if DISABLETON
+    glow_ = {};
+#endif
 
     for (auto* layer : {&artLayer_, &ringLayer_, &edgeLayer_})
         layer->setBounds(getLocalBounds());
@@ -122,9 +126,25 @@ void Mascot::paintArt(juce::Graphics& g) const {
 void Mascot::paintRing(juce::Graphics& g) const {
     const auto rest = ActiveTheme::getColour(ActiveTheme::ACCENT_PRIMARY);
     const auto peak = ActiveTheme::getColour(ActiveTheme::ACCENT_PRIMARY_SOFT);
+#if DISABLETON  // The glow is blurred once into glow_ and drawn faded by the level
+    if (level_ > 0.01f) {
+        if (glow_.isNull() || glowColour_ != peak) {
+            glowColour_ = peak;
+            glow_ = juce::Image(juce::Image::ARGB, std::max(1, ringArea_.getWidth()),
+                                std::max(1, ringArea_.getHeight()), true);
+            juce::Graphics glow(glow_);
+            glow.setOrigin(-ringArea_.getPosition());
+            juce::DropShadow(peak, ringGlow_, {}).drawForPath(glow, placedRing_);
+        }
+        g.setOpacity(level_);
+        g.drawImageAt(glow_, ringArea_.getX(), ringArea_.getY());
+        g.setOpacity(1.0f);
+    }
+#else
     if (level_ > 0.01f)
         juce::DropShadow(peak.withMultipliedAlpha(level_), ringGlow_, {})
             .drawForPath(g, placedRing_);
+#endif
     g.setColour(rest.interpolatedWith(peak, level_));
     g.fillPath(placedRing_);
 }
@@ -136,7 +156,14 @@ void Mascot::paintEdge(juce::Graphics& g) const {
 }
 
 void Mascot::pulse(double seconds) {
+#if DISABLETON  // Between beats the ring rests; no repaint while nothing visible changes
+    const float level = ringLevel(seconds);
+    if (std::abs(level - level_) < 0.004f)
+        return;
+    level_ = level;
+#else
     level_ = ringLevel(seconds);
+#endif
     ringLayer_.repaint(ringArea_);
 }
 
