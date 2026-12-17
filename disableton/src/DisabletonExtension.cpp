@@ -7,6 +7,7 @@
 #include "core/TrackPropertyCommands.hpp"
 #include "core/UndoManager.hpp"
 #include "disableton/Automation.hpp"
+#include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "extensions/Extension.hpp"
 #include "ui/windows/CommandIDs.hpp"
@@ -36,6 +37,8 @@ class DisabletonExtension final : public magda::extensions::Extension,
     }
 
     void onStartup(magda::extensions::AppContext&) override {
+        if (kOpenStartingSong)
+            newProjectHook() = buildStartingSong;
         auto& menus = magda::MenuManager::getInstance();
         menus.addCommandTarget(this);
         transportItems_ = menus.addItems(
@@ -47,6 +50,7 @@ class DisabletonExtension final : public magda::extensions::Extension,
     }
 
     void onShutdown() override {
+        newProjectHook() = nullptr;
         auto& menus = magda::MenuManager::getInstance();
         menus.removeContribution(transportItems_);
         menus.removeCommandTarget(this);

@@ -12,6 +12,7 @@
 #include "disableton/BeatsStretcher.hpp"
 #include "disableton/Disableton.hpp"
 #include "disableton/LiveKeymap.hpp"
+#include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "magda/daw/core/AutomationManager.hpp"
 #include "magda/daw/core/ClipManager.hpp"
@@ -22,6 +23,7 @@
 #include "magda/daw/core/UndoManager.hpp"
 #include "magda/daw/core/UpdateChecker.hpp"
 #include "magda/daw/extensions/Extension.hpp"
+#include "magda/daw/project/ProjectManager.hpp"
 #include "magda/daw/ui/panels/state/PanelState.hpp"
 
 using namespace magda;
@@ -402,5 +404,41 @@ TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][
         for (const auto& binding : disableton::liveKeyBindings())
             for (const auto& key : binding.keys)
                 CHECK(seen.insert({key.getKeyCode(), key.getModifiers().getRawFlags()}).second);
+    }
+}
+
+TEST_CASE("A new project opens as our starting song", "[disableton][song]") {
+    using magda::ProjectManager;
+    auto& projects = ProjectManager::getInstance();
+    auto& tracks = magda::TrackManager::getInstance();
+    disableton::newProjectHook() = disableton::buildStartingSong;
+    REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
+    disableton::newProjectHook() = nullptr;
+
+    std::vector<juce::String> names;
+    for (const auto& track : tracks.getTracks())
+        if (track.type == magda::TrackType::Media || track.type == magda::TrackType::Aux)
+            names.push_back(track.name);
+    CHECK(names ==
+          std::vector<juce::String>{"Drums", "Bass", "Keys", "Audio", "A Reverb", "B Delay"});
+
+    for (const auto& track : tracks.getTracks()) {
+        if (track.type == magda::TrackType::Media) {
+            CHECK(track.sends.size() == 2);
+            for (const auto& send : track.sends)
+                CHECK(send.level == 0.0f);
+        }
+        const bool ours =
+            track.type == magda::TrackType::Media || track.type == magda::TrackType::Aux;
+        if (ours && track.name != "Audio")
+            CHECK(tracks.getChainElements(track.id).size() == 1);
+    }
+    CHECK_FALSE(projects.isDirty());
+    CHECK_FALSE(magda::UndoManager::getInstance().canUndo());
+
+    SECTION("Without the app's hook a new project stays empty") {
+        REQUIRE(projects.newProject(ProjectManager::UnsavedChangesPolicy::Discard));
+        CHECK(std::none_of(tracks.getTracks().begin(), tracks.getTracks().end(),
+                           [](const auto& t) { return t.type == magda::TrackType::Media; }));
     }
 }

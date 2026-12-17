@@ -13,6 +13,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/Automation.hpp` | Re-Enable Automation |
 | `include/disableton/BeatsStretcher.hpp` | Beats warping for drums, with its hit detector |
 | `include/disableton/StretchModes.hpp` | The project-file number for the Beats warp mode (1001) |
+| `include/disableton/StartingSong.hpp` | Our starting song, built in each new project |
 | `assets/app_icon.png` | Our icon (1024x1024) |
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
@@ -41,6 +42,7 @@ app code.
 | `magda/engine/CMakeLists.txt` | The engine may include `disableton/` headers |
 | `magda/daw/ui/panels/content/inspector/clip/ClipInspectorSections.cpp`, `AudioClipPropertiesContent.cpp` | "Beats" in the warp mode menus |
 | `magda/daw/ui/panels/FooterBar.cpp` | No Local LLM / Sample Analyzer status icons |
+| `magda/daw/project/ProjectManager.cpp` | A new project runs our starting-song hook |
 | `tests/ui/test_panel_tab_persistence.cpp` | Those tests still drive MAGDA's layout with its AI chat tab |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
@@ -91,3 +93,6 @@ mode; MAGDA adds a marker).
   Hits are found as the audio plays, nothing to analyse first. It adds half a second of latency,
   which the engine lines up with the other tracks, and it can't transpose: a clip with a pitch
   change falls back to Signalsmith. Songs that use Beats or Gate won't open the same in MAGDA.
+- **Starting song.** The app opens, and File > New makes, a song with Drums (Drum Grid), Bass
+  and Keys (Poly Synth), an empty Audio track, and returns A Reverb and B Delay. Every track has
+  both sends, turned all the way down. It is untitled, so saving asks for a name.

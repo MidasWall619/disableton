@@ -49,6 +49,17 @@ Write down anything odd, even small things. A screenshot helps (Shift+Cmd+4).
 - Cmd+T makes a new track. Cmd+G makes a group track. = and - zoom.
 - Tell us any Live key you reach for that does the wrong thing.
 
+**Feels like Live (new)**
+- It opens with a starting song: Drums, Bass, Keys, Audio, and two returns, A Reverb and B Delay.
+- Click Solo on one track, then another: only one stays soloed. Hold Cmd to solo several.
+  Arming works the same way.
+- F1 to F8 turn tracks 1 to 8 on and off.
+- Move a knob that has automation while it plays: the automation stops, and Transport >
+  Re-Enable Automation brings it back.
+- In Session, right-click a clip, Launch Mode > Gate. It plays only while you hold its button.
+- Drop a drum loop in, pick "Beats" as its warp mode, and change the tempo. The hits should stay
+  sharp and in time.
+
 **The week 1 check**
 - Use it for an hour. Did it crash?
 - Save a song, quit, reopen it. Is everything where you left it?

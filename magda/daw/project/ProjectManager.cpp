@@ -27,6 +27,10 @@
 #include "serialization/ProjectSerializer.hpp"
 #include "version.hpp"
 
+#if DISABLETON
+    #include "disableton/StartingSong.hpp"
+#endif
+
 namespace magda {
 
 // The media directory has three roots, each with a distinct meaning to the
@@ -478,6 +482,11 @@ bool ProjectManager::newProject(UnsavedChangesPolicy policy) {
     // Create temp media directory for unsaved project
     createTempMediaDirectory();
     ensureMediaSubdirectories(mediaDirectory_);
+
+#if DISABLETON  // a new project opens as our starting song
+    if (auto& hook = disableton::newProjectHook())
+        hook();
+#endif
 
     // The old project's commands reference ids that no longer exist.
     UndoManager::getInstance().clearHistory();
