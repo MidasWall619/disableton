@@ -85,8 +85,10 @@ app code.
 | `tests/dsp/test_kit_bus.cpp`, `test_overdrive.cpp` | Tests for both |
 | `magda/devices/faust/effects/Repeater.*`, `MagdaRepeaterCompiledPlugin.*`, `CompiledRepeaterView.*` | Our Repeater (beat repeat): interval, offset, grid, gate, chance, variation, decay, hold; in the browser under Delay |
 | `tests/dsp/test_repeater.cpp` | Tests for the Repeater |
+| `magda/devices/faust/effects/Looper.*`, `MagdaLooperCompiledPlugin.*`, `CompiledLooperView.*` | Our Looper: record, play, overdub, stop, clear; free or bar length; speed, reverse, feedback |
+| `tests/dsp/test_looper.cpp` | Tests for the Looper |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |

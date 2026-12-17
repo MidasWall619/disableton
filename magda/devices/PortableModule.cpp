@@ -25,6 +25,7 @@
 #include "devices/faust/effects/HybridReverb.hpp"  // DISABLETON
 #include "devices/faust/effects/KitBus.hpp"        // DISABLETON
 #include "devices/faust/effects/Limiter.hpp"
+#include "devices/faust/effects/Looper.hpp"  // DISABLETON
 #include "devices/faust/effects/Mod.hpp"
 #include "devices/faust/effects/Multiband.hpp"
 #include "devices/faust/effects/Overdrive.hpp"  // DISABLETON
@@ -58,6 +59,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::KitBus>(),         // DISABLETON
     device<faust::Overdrive>(),      // DISABLETON
     device<faust::Repeater>(),       // DISABLETON
+    device<faust::Looper>(),         // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

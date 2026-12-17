@@ -26,6 +26,7 @@ add_library(magda_portable_devices STATIC
     faust/effects/KitBus.cpp  # DISABLETON
     faust/effects/Overdrive.cpp  # DISABLETON
     faust/effects/Repeater.cpp  # DISABLETON
+    faust/effects/Looper.cpp  # DISABLETON
     faust/effects/Eq.cpp
     faust/effects/Filter.cpp
     faust/effects/FilterEngines.cpp
