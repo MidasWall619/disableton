@@ -99,6 +99,15 @@ enum {
     showArrangeView = 0x400A,            // F2
     showMixView = 0x400B,                // F3
     showToolPalette = 0x400C,            // T: the arrangement's edit tools at the mouse
+#if DISABLETON  // Live's zoom and travel keys (disableton/include/disableton/LiveKeymap.hpp)
+    zoomToSelection = 0x400D,    // Z: time selection, else the selected clips
+    zoomBack = 0x400E,           // X: the zoom before the last Z
+    zoomToFitWidth = 0x400F,     // W: the whole song
+    editCursorEarlier = 0x4010,  // Left: one grid step
+    editCursorLater = 0x4011,    // Right: one grid step
+    toggleAutomationWrite =
+        0x4012,  // the transport's Automation Write button (Live: Automation Arm)
+#endif
 
     // Help menu
     showHelp = 0x5000,

@@ -58,6 +58,10 @@ Write down anything odd, even small things. A screenshot helps (Shift+Cmd+4).
 - Tab switches Session and Arrangement. Space plays and stops. F9 records.
 - Cmd+E splits a clip, Cmd+D duplicates, Cmd+L loops the selection, Cmd+U quantizes.
 - Cmd+T makes a new track. Cmd+G makes a group track. = and - zoom.
+- Z zooms to the selection and X zooms back. W shows the whole song. Home and End jump to the
+  start and end; the left and right arrows move the insert marker one grid step.
+- A shows and hides the automation lanes. On the SoundBoard, Right Cmd turns Automation Arm on
+  and off (no MIDI Map needed).
 - Tell us any Live key you reach for that does the wrong thing.
 
 **Feels like Live (new)**

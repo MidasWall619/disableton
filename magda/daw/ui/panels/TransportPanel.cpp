@@ -1404,6 +1404,12 @@ void TransportPanel::setAutomationWriteEnabled(bool enabled) {
     }
 }
 
+#if DISABLETON  // a key or MIDI button can arm automation (disableton/README.md)
+void TransportPanel::toggleAutomationWrite() {
+    automationWriteButton->onClick();
+}
+#endif
+
 void TransportPanel::setLiveTempoDisplay(double bpm) {
     const double clamped = clampBpm(bpm);
     if (std::abs(tempoLabel->getValue() - clamped) < 0.01)

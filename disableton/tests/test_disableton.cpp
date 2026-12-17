@@ -16,6 +16,7 @@
 #include "disableton/Disableton.hpp"
 #include "disableton/Layout.hpp"
 #include "disableton/LiveKeymap.hpp"
+#include "disableton/SoundBoard.hpp"
 #include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "magda/daw/core/AutomationManager.hpp"
@@ -399,6 +400,25 @@ TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][
         CHECK(rec.defaultKeypresses.contains(K(K::F9Key, 0, 0)));
     }
 
+    SECTION("Zoom and travel keys are Live's") {
+        auto zoomInInfo = infoWithKeys(zoomIn, {K('h', 0, 0)});
+        disableton::applyLiveKeys(zoomIn, zoomInInfo);
+        CHECK(zoomInInfo.defaultKeypresses.contains(K('=', 0, 0)));
+        CHECK_FALSE(zoomInInfo.defaultKeypresses.contains(K('h', 0, 0)));
+
+        const std::pair<juce::CommandID, K> expected[] = {
+            {zoomToSelection, K('z', 0, 0)},         {zoomBack, K('x', 0, 0)},
+            {zoomToFitWidth, K('w', 0, 0)},          {goToStart, K(K::homeKey, 0, 0)},
+            {goToEnd, K(K::endKey, 0, 0)},           {editCursorEarlier, K(K::leftKey, 0, 0)},
+            {editCursorLater, K(K::rightKey, 0, 0)},
+        };
+        for (const auto& [command, key] : expected) {
+            auto info = infoWithKeys(command, {});
+            disableton::applyLiveKeys(command, info);
+            CHECK(info.defaultKeypresses.contains(key));
+        }
+    }
+
     SECTION("Commands we don't list keep MAGDA's keys") {
         auto undoInfo = infoWithKeys(undo, {K('z', cmd, 0)});
         disableton::applyLiveKeys(undo, undoInfo);
@@ -412,6 +432,17 @@ TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][
             for (const auto& key : binding.keys)
                 CHECK(seen.insert({key.getKeyCode(), key.getModifiers().getRawFlags()}).second);
     }
+}
+
+TEST_CASE("The SoundBoard's Right Cmd arms automation", "[disableton][keys]") {
+    const auto on = juce::MidiMessage::controllerEvent(1, 85, 127);
+    const auto off = juce::MidiMessage::controllerEvent(1, 85, 0);
+    CHECK(disableton::soundBoardAutomationArm("SoundBoard Instrument", on) == true);
+    CHECK(disableton::soundBoardAutomationArm("SoundBoard Instrument", off) == false);
+    CHECK_FALSE(disableton::soundBoardAutomationArm("Other Keyboard", on).has_value());
+    CHECK_FALSE(disableton::soundBoardAutomationArm("SoundBoard Instrument",
+                                                    juce::MidiMessage::controllerEvent(1, 1, 127))
+                    .has_value());
 }
 
 TEST_CASE("A new project opens as our starting song", "[disableton][song]") {

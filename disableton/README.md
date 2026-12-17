@@ -6,7 +6,8 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 
 | File | What it does |
 | --- | --- |
-| `src/DisabletonExtension.cpp` | Names the app "Disableton"; F1-F8 track keys; Transport > Re-Enable Automation |
+| `src/DisabletonExtension.cpp` | Names the app "Disableton"; F1-F8 track keys; A shows/hides automation; Transport > Re-Enable Automation; SoundBoard's Automation Arm button |
+| `include/disableton/SoundBoard.hpp` | Reads the SoundBoard keyboard's Automation Arm button (CC 85) |
 | `include/disableton/Disableton.hpp` | The switches: what version 1 hides, exclusive solo/arm, automation override |
 | `include/disableton/LiveKeymap.hpp` | Live's default keys, for the commands MAGDA also has |
 | `include/disableton/TrackActivators.hpp` | Which tracks F1 to F8 switch on and off |
@@ -40,7 +41,9 @@ app code.
 | `magda/daw/ui/components/clips/ClipComponent.cpp` | No "Split into Stems" in the clip menu; every bounce and render item gathered in one Bounce submenu |
 | `magda/daw/core/ClipCommands.hpp`, `magda/daw/audio/ClipCommands.cpp` | Bounce to Sampler (a new track whose Sampler plays the bounce) and Save as Sample (to the library or a chosen file) |
 | `ClipComponent.hpp`, `TrackContentPanel.*`, `MainView.*`, `magda/daw/ui/windows/MainWindow.cpp` | Carry the Bounce submenu's new items to the app, which runs them |
-| `magda/daw/ui/windows/MainWindowCommands.cpp` | Applies Live's default keys |
+| `magda/daw/ui/windows/MainWindowCommands.cpp` | Applies Live's default keys; Z, X, W and the arrow keys |
+| `magda/daw/ui/windows/CommandIDs.hpp`, `MainWindow.hpp` | The zoom, insert-marker and Automation Arm commands Live has and MAGDA lacks |
+| `magda/daw/ui/panels/TransportPanel.cpp`, `.hpp` | Lets a command press the Automation Write button |
 | `magda/daw/core/TrackPropertyCommands.hpp` | Soloing a track unsolos the others unless Cmd is held (undo restores them) |
 | `magda/daw/core/TrackManager.cpp` | Arming a track disarms the others unless Cmd is held |
 | `magda/daw/core/AutomationManager.cpp` | Moving an automated control by hand switches its lane off (override) |
