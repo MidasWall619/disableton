@@ -292,6 +292,18 @@ PRESETS = {
         "Gated Chops": {"Interval": 0, "Offset": 0, "Grid": 2, "Gate": 2, "Mode": 2},
         "Build Up": {"Interval": 4, "Offset": 48, "Grid": 0, "Gate": 16, "Variation": 0.3},
     },
+    ("Resonators", "magda_resonators"): {
+        # Chord: 0 Unison, 1 Octaves, 2 Fifths, 3 Major, 4 Minor, 5 Sus4, 6 Major 9, 7 Minor 9,
+        # 8 Dominant 7, 9 Pentatonic. Note is a MIDI note (48 is C3).
+        "Bright Major": {"Note": 48, "Chord": 3, "Decay": 2.0, "Bright": 0.8, "Mix": 0.4},
+        "Dark Minor": {"Note": 45, "Chord": 4, "Decay": 3.0, "Bright": 0.3, "Mix": 0.4},
+        "Metal Drone": {"Note": 36, "Chord": 2, "Decay": 8.0, "Bright": 0.9, "Mix": 0.5},
+        "Soft Pad": {"Note": 48, "Chord": 6, "Decay": 5.0, "Bright": 0.4, "Spread": 0.9, "Mix": 0.3},
+        "Plucked Unison": {"Note": 52, "Chord": 0, "Decay": 0.6, "Bright": 0.7, "Mix": 0.5},
+        "Octave Shimmer": {"Note": 60, "Chord": 1, "Decay": 4.0, "Bright": 0.95, "Mix": 0.3},
+        "Bluesy Seventh": {"Note": 43, "Chord": 8, "Decay": 2.5, "Bright": 0.6, "Mix": 0.4},
+        "Gamelan": {"Note": 55, "Chord": 9, "Decay": 3.5, "Bright": 0.85, "Spread": 0.8, "Mix": 0.5},
+    },
 }
 
 

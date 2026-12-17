@@ -31,7 +31,8 @@
 #include "devices/faust/effects/Overdrive.hpp"  // DISABLETON
 #include "devices/faust/effects/Phaser.hpp"
 #include "devices/faust/effects/Pitch.hpp"
-#include "devices/faust/effects/Repeater.hpp"  // DISABLETON
+#include "devices/faust/effects/Repeater.hpp"    // DISABLETON
+#include "devices/faust/effects/Resonators.hpp"  // DISABLETON
 #include "devices/faust/effects/Reverb.hpp"
 #include "devices/faust/effects/RingMod.hpp"
 #include "devices/faust/effects/Saturator.hpp"
@@ -60,6 +61,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::Overdrive>(),      // DISABLETON
     device<faust::Repeater>(),       // DISABLETON
     device<faust::Looper>(),         // DISABLETON
+    device<faust::Resonators>(),     // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

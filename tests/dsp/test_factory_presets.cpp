@@ -24,6 +24,7 @@
 #include "devices/faust/effects/KitBus.hpp"
 #include "devices/faust/effects/Overdrive.hpp"
 #include "devices/faust/effects/Repeater.hpp"
+#include "devices/faust/effects/Resonators.hpp"
 #include "devices/faust/effects/Reverb.hpp"
 
 namespace {
@@ -46,6 +47,7 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::KitBus::xmlTypeName, [] { return std::make_unique<faust::KitBus>(); }},
             {faust::Overdrive::xmlTypeName, [] { return std::make_unique<faust::Overdrive>(); }},
             {faust::Repeater::xmlTypeName, [] { return std::make_unique<faust::Repeater>(); }},
+            {faust::Resonators::xmlTypeName, [] { return std::make_unique<faust::Resonators>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;

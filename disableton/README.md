@@ -90,8 +90,10 @@ app code.
 | `magda/devices/spectral/SpectralTools.*` (new), `magda/devices/CMakeLists.txt` | Our Freeze (spectral hold and blur) and Vocoder (sidechain, noise or buzz carrier; bands, formant) |
 | `magda/daw/audio/plugins/SpectralToolPlugins.hpp` (new), `BaseDevicePack.cpp`, `magda/daw/audio/CMakeLists.txt` | Both in the browser (Spectral) |
 | `tests/dsp/test_spectral_tools.cpp` | Tests for both |
+| `magda/devices/faust/effects/Resonators.*`, `MagdaResonatorsCompiledPlugin.*`, `CompiledResonatorsView.*` | Our Resonators: five tuned strings in a chord, decay, brightness, spread (browser: Filter) |
+| `tests/dsp/test_resonators.cpp` | Tests for the Resonators |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper; Freeze; the Vocoder |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper; Freeze; the Vocoder; the Resonators |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
