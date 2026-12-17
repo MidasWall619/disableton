@@ -14,6 +14,7 @@
 #include "disableton/Automation.hpp"
 #include "disableton/BeatsStretcher.hpp"
 #include "disableton/Disableton.hpp"
+#include "disableton/Layout.hpp"
 #include "disableton/LiveKeymap.hpp"
 #include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
@@ -357,7 +358,8 @@ TEST_CASE("The AI chat panel is not in the default layout", "[disableton]") {
     const auto states = magda::daw::ui::getDefaultPanelStates();
     for (const auto* panel : {&states.leftPanel, &states.rightPanel, &states.bottomPanel})
         CHECK_FALSE(panel->hasContentType(PanelContentType::AIChatConsole));
-    CHECK(states.rightPanel.hasContentType(PanelContentType::Inspector));
+    const auto& inspectorSide = disableton::kBrowserOnLeft ? states.leftPanel : states.rightPanel;
+    CHECK(inspectorSide.hasContentType(PanelContentType::Inspector));
 }
 
 TEST_CASE("Live's keys replace MAGDA's for the commands we list", "[disableton][keys]") {

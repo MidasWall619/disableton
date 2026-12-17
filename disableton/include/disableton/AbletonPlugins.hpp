@@ -45,12 +45,20 @@ inline juce::StringArray pathsInAbletonPreferences(const juce::MemoryBlock& data
     const auto* bytes = static_cast<const unsigned char*>(data.getData());
     const size_t size = data.getSize();
     juce::String run;
+    const auto looksLikePath = [](const juce::String& text) {
+        const bool unixPath = text.startsWithChar('/');
+        const bool windowsPath = juce::CharacterFunctions::isLetter(text[0]) &&
+                                 text.substring(1, 3) == ":\\";
+        return (unixPath || windowsPath) && text.length() > 3;
+    };
     const auto flush = [&] {
-        const bool unixPath = run.startsWithChar('/');
-        const bool windowsPath = run.length() > 3 && juce::CharacterFunctions::isLetter(run[0]) &&
-                                 run.substring(1, 3) == ":\\";
-        if ((unixPath || windowsPath) && run.length() > 3)
-            paths.addIfNotAlreadyThere(run);
+        // A length or tag byte just before the text can decode as a stray character or two.
+        for (int skip = 0; skip <= 2 && skip < run.length(); ++skip) {
+            if (looksLikePath(run.substring(skip))) {
+                paths.addIfNotAlreadyThere(run.substring(skip));
+                break;
+            }
+        }
         run.clear();
     };
     // Live may store the text at either byte alignment, so both are read.
