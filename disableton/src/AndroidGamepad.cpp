@@ -2,6 +2,8 @@
 #include <jni.h>
 
 #include "audio/MidiBridge.hpp"
+#include "ui/windows/CommandIDs.hpp"
+#include "ui/windows/MenuManager.hpp"
 #include "disableton/GamepadMidi.hpp"
 
 namespace {
@@ -21,6 +23,13 @@ extern "C" {
 JNIEXPORT jboolean JNICALL Java_com_disableton_app_GamepadActivity_gamepadButton(
     JNIEnv*, jclass, jint keyCode, jboolean down) {
     using namespace disableton::gamepad;
+    if (keyCode == L1) {
+        // Split on press only; the same command as Cmd+E.
+        if (down)
+            if (auto* commands = magda::MenuManager::getInstance().getCommandManager())
+                commands->invokeDirectly(magda::CommandIDs::splitOrTrim, true);
+        return JNI_TRUE;
+    }
     if (keyCode == R1) {
         push(juce::MidiMessage::controllerEvent(kChannel, kR1Cc, down ? 127 : 0));
         return JNI_TRUE;
