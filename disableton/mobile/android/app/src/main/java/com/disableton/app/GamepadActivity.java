@@ -15,7 +15,8 @@ public class GamepadActivity extends JuceActivity
     private static boolean fromController (int source)
     {
         return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-            || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+            || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            || (source & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD;
     }
 
     @Override
@@ -35,7 +36,8 @@ public class GamepadActivity extends JuceActivity
     @Override
     public boolean dispatchGenericMotionEvent (MotionEvent event)
     {
-        if (fromController (event.getSource()) && event.getAction() == MotionEvent.ACTION_MOVE)
+        if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            && event.getAction() == MotionEvent.ACTION_MOVE)
         {
             gamepadAxes (event.getAxisValue (MotionEvent.AXIS_X),
                          event.getAxisValue (MotionEvent.AXIS_Y),
