@@ -13,6 +13,7 @@
 #include "devices/faust/effects/Compressor.hpp"
 #include "devices/faust/effects/Delay.hpp"
 #include "devices/faust/effects/Dimension.hpp"
+#include "devices/faust/effects/Echo.hpp"  // DISABLETON
 #include "devices/faust/effects/Eq.hpp"
 #include "devices/faust/effects/Filter.hpp"
 #include "devices/faust/effects/Flanger.hpp"
@@ -48,6 +49,7 @@ constexpr magda::sdk::abi::DeviceFactory kDevices[] = {
     device<faust::Bitcrusher>(),
     device<faust::BusCompressor>(),  // DISABLETON
     device<faust::HybridReverb>(),   // DISABLETON
+    device<faust::Echo>(),           // DISABLETON
     device<faust::Chorus>(),
     device<faust::Clipper>(),
     device<faust::Compressor>(),

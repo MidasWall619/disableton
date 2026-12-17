@@ -204,6 +204,7 @@ class HybridReverb : public CompiledEffect {
     // Smoothed gains.
     float convGain_ = 0.0f, algoGain_ = 1.0f, dryGain_ = 1.0f, wetGain_ = 0.0f, width_ = 1.0f;
     float outputGain_ = 1.0f;
+    bool primed_ = false;
 };
 
 }  // namespace magda::devices::faust

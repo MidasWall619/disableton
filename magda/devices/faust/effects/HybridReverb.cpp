@@ -480,6 +480,7 @@ void HybridReverb::onReset() {
     lpS1_.fill(0.0f);
     lpS2_.fill(0.0f);
     duckEnvelope_ = 0.0f;
+    primed_ = false;
 }
 
 void HybridReverb::processAudio(sdk::ProcessContext& context) {
@@ -534,6 +535,17 @@ void HybridReverb::processAudio(sdk::ProcessContext& context) {
     const float smooth = smoothingCoef(0.02, sampleRate);
     const float duckAttack = smoothingCoef(0.005, sampleRate);
     const float duckRelease = smoothingCoef(0.3, sampleRate);
+
+    if (!primed_) {
+        // The first block starts where the controls are, not glides to them.
+        convGain_ = convTarget;
+        algoGain_ = algoTarget;
+        dryGain_ = dryTarget;
+        wetGain_ = wetTarget;
+        width_ = widthTarget;
+        outputGain_ = outputTarget;
+        primed_ = true;
+    }
 
     float* left = context.audio.channel(0);
     float* right = channels > 1 ? context.audio.channel(1) : nullptr;

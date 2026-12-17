@@ -185,6 +185,58 @@ PRESETS = {
         },
         "Bit Fuzz": {"Rate": 48000.0, "Bits": 2.0, "Drive": 18.0, "Tone": 6000.0, "Mix": 0.5},
     },
+    ("Echo", "magda_echo"): {
+        # Sync/Link/Freeze: 0 Off, 1 On. Mode: 0 Stereo, 1 Ping Pong. Division: 0 1/32,
+        # 2 1/16, 4 1/8T, 5 1/8, 6 1/8D, 8 1/4, 9 1/4D, 10 1/2, 12 1 Bar.
+        "Dotted Eighth": {"Sync": 1, "Division L": 6, "Feedback": 0.4, "Mix": 0.3},
+        "Slapback": {
+            "Sync": 0, "Time L": 110.0, "Feedback": 0.08, "High Cut": 5000.0, "Wobble": 0.1,
+            "Mix": 0.3,
+        },
+        "Ping Pong Eighths": {"Mode": 1, "Division L": 5, "Feedback": 0.45, "Mix": 0.3},
+        "Triplet Bounce": {"Mode": 1, "Division L": 4, "Feedback": 0.5, "Mix": 0.3},
+        "Warm Tape": {
+            "Division L": 6, "Feedback": 0.55, "Low Cut": 150.0, "High Cut": 3500.0,
+            "Wobble": 0.35, "Wobble Rate": 0.8, "Drive": 0.35, "Mix": 0.35,
+        },
+        "Worn Tape": {
+            "Division L": 8, "Feedback": 0.6, "Low Cut": 200.0, "High Cut": 2500.0,
+            "Wobble": 0.8, "Wobble Rate": 1.5, "Drive": 0.5, "Mix": 0.35,
+        },
+        "Dub Spiral": {
+            "Division L": 8, "Feedback": 0.85, "Low Cut": 300.0, "High Cut": 2500.0,
+            "Drive": 0.45, "Wobble": 0.2, "Mix": 0.4,
+        },
+        "Vocal Throw": {
+            "Division L": 8, "Feedback": 0.3, "Low Cut": 300.0, "High Cut": 6000.0,
+            "Ducking": 0.7, "Mix": 0.3,
+        },
+        "Wide Eighths": {
+            "Link": 0, "Division L": 5, "Division R": 6, "Feedback": 0.4, "Width": 150.0,
+            "Mix": 0.3,
+        },
+        "Doubler": {
+            "Sync": 0, "Link": 0, "Time L": 15.0, "Time R": 23.0, "Feedback": 0.0,
+            "Wobble": 0.15, "Wobble Rate": 2.0, "Mix": 0.35,
+        },
+        "Long Ambient": {
+            "Division L": 12, "Feedback": 0.7, "Low Cut": 200.0, "High Cut": 4000.0,
+            "Wobble": 0.3, "Mix": 0.3,
+        },
+        "Lo-Fi Radio": {
+            "Division L": 6, "Feedback": 0.5, "Low Cut": 600.0, "High Cut": 2500.0,
+            "Drive": 0.6, "Wobble": 0.4, "Wobble Rate": 3.0, "Mix": 0.4,
+        },
+    },
+    ("Delay", "magda_delay"): {
+        # Sync: 0 Off, 1 On. Division: 2 1/16, 5 1/8, 7 1/8 dotted, 8 1/4, 11 1/2.
+        "Clean Quarter": {"Sync": 1, "Division": 8, "Feedback": 0.35, "Mix": 0.3},
+        "Clean Dotted": {"Sync": 1, "Division": 7, "Feedback": 0.4, "Mix": 0.3},
+        "Short Slap": {"Time": 90.0, "Feedback": 0.1, "Tone": -0.2, "Mix": 0.3},
+        "Dark Repeats": {"Sync": 1, "Division": 8, "Feedback": 0.55, "Tone": -0.7, "Mix": 0.3},
+        "Bright Sixteenths": {"Sync": 1, "Division": 2, "Feedback": 0.3, "Tone": 0.5, "Mix": 0.25},
+        "Cross Bounce": {"Sync": 1, "Division": 5, "Feedback": 0.5, "Cross": 0.8, "Mix": 0.3},
+    },
 }
 
 
