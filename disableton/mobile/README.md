@@ -34,22 +34,22 @@ The NDK has no libxml2, so Android builds one from source (top-level `CMakeLists
 `src/AndroidGamepad.cpp` and `GamepadActivity.java` make the built-in controller a MIDI input
 named "Game Controller", on channel 1, learnable like any port (`include/disableton/GamepadMidi.hpp`):
 
-| Control | MIDI |
+Every button can be reassigned in Edit > Controller Buttons... (saved on the device). Defaults:
+
+| Control | Does |
 | --- | --- |
 | A | Shows or hides automation lanes |
 | B | Bounces in place: the selected MIDI clips, or every MIDI clip on the selected track |
-| X | Undo |
-| Y | Quantize the selection |
-| L1 | Splits the clip at the cursor (same as Cmd+E) |
-| L2 | Stop (playback or recording) |
-| R2 | Record |
-| L3 | Note 36 (kick) |
-| R1 | CC 20: 127 while held, 0 on release, for MIDI Learn |
+| X / Y | Undo / Quantize |
+| L1 | Splits the clip at the playhead |
+| L2 / R2 | Stop / Record (as keys, or analog triggers past halfway) |
+| D-pad | Drum pads: up kick (36), right hat (42), down clap (39), left shaker (82) |
+| R1, L3 | MIDI buttons: CC 25, CC 28 (127 held, 0 released), for MIDI Learn |
+| R3 | Bottom screen: mixer / browser (once the two-screen layout lands) |
+| Start, Select | Ordinary keys |
 | Left stick | Pitch bend sideways; CC 1 up, CC 2 down |
 | Right stick | CC 16 (X), CC 17 (Y), centred at 64 |
-| Analog triggers | CC 18, CC 19 |
-| R3 | Kept for switching the bottom screen (mixer / browser) |
-| D-pad, Start, Select | Ordinary keys |
+| Analog triggers | Also CC 18, CC 19 |
 
 ## USB keyboard and MIDI
 

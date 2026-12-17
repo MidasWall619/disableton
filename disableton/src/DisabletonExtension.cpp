@@ -7,6 +7,9 @@
 #include "core/TrackPropertyCommands.hpp"
 #include "core/UndoManager.hpp"
 #include "disableton/Automation.hpp"
+#if JUCE_ANDROID
+    #include "disableton/GamepadMapper.hpp"
+#endif
 #include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
 #include "extensions/Extension.hpp"
@@ -47,12 +50,21 @@ class DisabletonExtension final : public magda::extensions::Extension,
                     "Re-Enable Automation", [] { reEnableAutomation(); },
                     anyAutomationOverridden());
             });
+#if JUCE_ANDROID
+        controllerItems_ = menus.addItems(
+            magda::Menu::Edit, magda::MenuSection::End, [](magda::MenuItems& items) {
+                items.addItem("Controller Buttons...", [] { gamepad::showButtonMapper(); });
+            });
+#endif
     }
 
     void onShutdown() override {
         newProjectHook() = nullptr;
         auto& menus = magda::MenuManager::getInstance();
         menus.removeContribution(transportItems_);
+#if JUCE_ANDROID
+        menus.removeContribution(controllerItems_);
+#endif
         menus.removeCommandTarget(this);
     }
 
@@ -95,6 +107,8 @@ class DisabletonExtension final : public magda::extensions::Extension,
     }
 
     magda::MenuManager::ContributionId transportItems_ = 0;
+
+    magda::ContributionId controllerItems_{};
 };
 
 [[maybe_unused]] const bool registered =

@@ -623,17 +623,22 @@ TEST_CASE("Only folders holding VST3s or Audio Units are added", "[disableton]")
     root.deleteRecursively();
 }
 
-TEST_CASE("Game controller: only the left-stick button plays a drum", "[disableton]") {
+TEST_CASE("Game controller: the user's default layout, and saved changes", "[disableton]") {
     using namespace disableton::gamepad;
-    CHECK(noteFor(L3) == 36);
-    CHECK_FALSE(noteFor(L2).has_value());  // stop
-    CHECK_FALSE(noteFor(R2).has_value());  // record
-    CHECK_FALSE(noteFor(A).has_value());  // editing keys
-    CHECK_FALSE(noteFor(X).has_value());
-    CHECK_FALSE(noteFor(107).has_value());  // R3
-    CHECK_FALSE(noteFor(R1).has_value());   // a CC, not a drum
-    CHECK_FALSE(noteFor(L1).has_value());   // splits clips
-    CHECK_FALSE(noteFor(19).has_value());   // D-pad up
+    ButtonMap map;
+    CHECK(map.actionFor(*buttonFor(X)) == Action::Undo);
+    CHECK(map.actionFor(*buttonFor(R2)) == Action::Record);
+    CHECK(map.actionFor(*buttonFor(R1)) == Action::MidiButton);
+    CHECK(map.actionFor(*buttonFor(DpadUp)) == Action::DrumPad);
+    CHECK(buttonFor(DpadUp)->note == 36);
+    CHECK(buttonFor(DpadLeft)->note == 82);
+
+    map.set(*buttonFor(X), Action::Redo);
+    ButtonMap reloaded;
+    reloaded.load(map.save());
+    CHECK(reloaded.actionFor(*buttonFor(X)) == Action::Redo);
+    CHECK(reloaded.actionFor(*buttonFor(Y)) == Action::Quantize);
+    CHECK(buttonFor(1234) == nullptr);
 }
 
 TEST_CASE("Game controller: sticks send only what changed", "[disableton]") {

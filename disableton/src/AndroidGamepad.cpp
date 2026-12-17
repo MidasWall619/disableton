@@ -1,4 +1,5 @@
-// The Java side (mobile/android/.../GamepadActivity.java) hands controller input here.
+// The Java side (mobile/android/.../GamepadActivity.java) hands controller input here, and the
+// Controller Buttons window (Options menu) chooses what each button does.
 #include <jni.h>
 
 #include <map>
@@ -10,10 +11,13 @@
 #include "core/SelectionManager.hpp"
 #include "core/TrackManager.hpp"
 #include "core/UndoManager.hpp"
+#include "disableton/GamepadMidi.hpp"
+#include "disableton/GamepadMapper.hpp"
 #include "ui/components/common/Toast.hpp"
 #include "ui/windows/CommandIDs.hpp"
 #include "ui/windows/MenuManager.hpp"
-#include "disableton/GamepadMidi.hpp"
+
+namespace disableton::gamepad {
 
 namespace {
 
@@ -22,7 +26,30 @@ void push(const juce::MidiMessage& message) {
                                                      magda::kGamepadMidiDeviceName, message);
 }
 
-disableton::gamepad::AxisState axisState;
+AxisState axisState;
+
+/// Controllers whose triggers also send L2/R2 keys use those; the rest get them from the axes.
+bool triggerKeysSeen = false;
+
+juce::PropertiesFile& settings() {
+    static juce::PropertiesFile file([] {
+        juce::PropertiesFile::Options options;
+        options.applicationName = "Disableton";
+        options.filenameSuffix = "controller";
+        options.folderName = "Disableton";
+        return options;
+    }());
+    return file;
+}
+
+ButtonMap& loadedMap() {
+    static ButtonMap map = [] {
+        ButtonMap loaded;
+        loaded.load(settings().getValue("buttons"));
+        return loaded;
+    }();
+    return map;
+}
 
 void runCommand(juce::CommandID id) {
     if (auto* commands = magda::MenuManager::getInstance().getCommandManager())
@@ -87,67 +114,92 @@ bool firstPressOf(int keyCode) {
     return first;
 }
 
-/// The editing keys, on press: true for a button that has one.
-bool runEditingKey(int keyCode) {
-    using namespace disableton::gamepad;
-    switch (keyCode) {
-        case A: toggleAutomation(); return true;
-        case B: bounceInPlace(); return true;
-        case X: runCommand(magda::CommandIDs::undo); return true;
-        case Y: runCommand(magda::CommandIDs::quantizeSelection); return true;
-        case L1: runCommand(magda::CommandIDs::splitOrTrim); return true;
-        case L2:
-            if (firstPressOf(L2))
-                runCommand(magda::CommandIDs::stop);
-            return true;
-        case R2:
-            if (firstPressOf(R2))
-                runCommand(magda::CommandIDs::record);
-            return true;
-        default: return false;
+/// Commands act on press; MIDI buttons and drum pads send press and release.
+void perform(const ButtonInfo& button, Action action, bool down) {
+    switch (action) {
+        case Action::MidiButton:
+            push(juce::MidiMessage::controllerEvent(kChannel, button.cc, down ? 127 : 0));
+            return;
+        case Action::DrumPad:
+            push(down ? juce::MidiMessage::noteOn(kChannel, button.note, kVelocity)
+                      : juce::MidiMessage::noteOff(kChannel, button.note));
+            return;
+        default:
+            break;
     }
+    if (!down || !firstPressOf(button.keyCode))
+        return;
+    switch (action) {
+        case Action::Undo: runCommand(magda::CommandIDs::undo); break;
+        case Action::Redo: runCommand(magda::CommandIDs::redo); break;
+        case Action::Quantize: runCommand(magda::CommandIDs::quantizeSelection); break;
+        case Action::Split: runCommand(magda::CommandIDs::splitOrTrim); break;
+        case Action::PlayStop: runCommand(magda::CommandIDs::play); break;
+        case Action::Stop: runCommand(magda::CommandIDs::stop); break;
+        case Action::Record: runCommand(magda::CommandIDs::record); break;
+        case Action::Metronome: runCommand(magda::CommandIDs::toggleMetronome); break;
+        case Action::BounceInPlace: bounceInPlace(); break;
+        case Action::ToggleAutomation: toggleAutomation(); break;
+        default: break;
+    }
+}
+
+/// False when the button is left to the app as an ordinary key.
+bool handleButton(int keyCode, bool down, bool repeat) {
+    const auto* button = buttonFor(keyCode);
+    if (button == nullptr)
+        return false;
+    const auto action = loadedMap().actionFor(*button);
+    if (action == Action::Key)
+        return false;
+    if (!repeat)
+        perform(*button, action, down);
+    return true;
 }
 
 }  // namespace
 
+ButtonMap currentButtonMap() {
+    return loadedMap();
+}
+
+void applyButtonMap(const ButtonMap& map) {
+    loadedMap() = map;
+    settings().setValue("buttons", map.save());
+    settings().saveIfNeeded();
+}
+
+}  // namespace disableton::gamepad
+
 extern "C" {
 
 /// True when the button is ours, so Java keeps it from the rest of the app. A held button's
-/// repeats are swallowed, so holding X undoes once.
+/// repeats are swallowed, so holding Undo undoes once.
 JNIEXPORT jboolean JNICALL Java_com_disableton_app_GamepadActivity_gamepadButton(
     JNIEnv*, jclass, jint keyCode, jboolean down, jboolean repeat) {
     using namespace disableton::gamepad;
-    const bool editing = keyCode == A || keyCode == B || keyCode == X || keyCode == Y ||
-                         keyCode == L1 || keyCode == L2 || keyCode == R2;
-    if (repeat)
-        return editing || keyCode == R1 || noteFor(keyCode) ? JNI_TRUE : JNI_FALSE;
-    if (editing) {
-        if (down)
-            runEditingKey(keyCode);
-        return JNI_TRUE;
-    }
-    if (keyCode == R1) {
-        push(juce::MidiMessage::controllerEvent(kChannel, kR1Cc, down ? 127 : 0));
-        return JNI_TRUE;
-    }
-    const auto note = noteFor(keyCode);
-    if (!note)
-        return JNI_FALSE;
-    push(down ? juce::MidiMessage::noteOn(kChannel, *note, kVelocity)
-              : juce::MidiMessage::noteOff(kChannel, *note));
-    return JNI_TRUE;
+    if (keyCode == L2 || keyCode == R2)
+        triggerKeysSeen = true;
+    return handleButton(keyCode, down, repeat) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL Java_com_disableton_app_GamepadActivity_gamepadAxes(
     JNIEnv*, jclass, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jfloat lt, jfloat rt) {
+    using namespace disableton::gamepad;
     for (const auto& message : axisState.update({lx, ly, rx, ry, lt, rt}))
         push(message);
     // Analog triggers pressed past halfway act as the L2 and R2 buttons.
     static bool leftDown = false, rightDown = false;
-    if ((lt > 0.5f) != leftDown && (leftDown = !leftDown))
-        runEditingKey(disableton::gamepad::L2);
-    if ((rt > 0.5f) != rightDown && (rightDown = !rightDown))
-        runEditingKey(disableton::gamepad::R2);
+    if (triggerKeysSeen)
+        return;
+    if ((lt > 0.5f) != leftDown) {
+        leftDown = !leftDown;
+        handleButton(L2, leftDown, false);
+    }
+    if ((rt > 0.5f) != rightDown) {
+        rightDown = !rightDown;
+        handleButton(R2, rightDown, false);
+    }
 }
 
 }  // extern "C"
