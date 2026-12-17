@@ -121,7 +121,13 @@ jobs:
         shell: bash
         run: |
           cd build/tests
-          xvfb-run -a ./magda_tests --reporter compact --reporter junit::out=results.xml 2>&1 | tee log.txt | tail -200
+          status=0
+          xvfb-run -a ./magda_tests --reporter compact --reporter junit::out=results.xml > log.txt 2>&1 || status=$?
+          grep -v 'JUCE Assertion failure' log.txt | tail -200
+          echo "::group::Every failed check"
+          grep -E 'failed:|FAILED' log.txt || true
+          echo "::endgroup::"
+          exit $status
 
       - name: Upload results
         if: always() && steps.build.outcome == 'success'
