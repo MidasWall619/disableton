@@ -36,9 +36,12 @@ named "Game Controller", on channel 1, learnable like any port (`include/disable
 
 | Control | MIDI |
 | --- | --- |
-| A, B, X, Y | Notes 36, 38, 42, 46 (kick, snare, closed hat, open hat) |
+| A | Shows or hides automation lanes |
+| B | Bounces in place: the selected MIDI clips, or every MIDI clip on the selected track |
+| X | Undo |
+| Y | Quantize the selection |
 | L1 | Splits the clip at the cursor (same as Cmd+E) |
-| L2, R2, L3 | Notes 45, 50, 37 |
+| L2, R2, L3 | Notes 36, 38, 42 (kick, snare, closed hi-hat) |
 | R1 | CC 20: 127 while held, 0 on release, for MIDI Learn |
 | Left stick | Pitch bend sideways; CC 1 up, CC 2 down |
 | Right stick | CC 16 (X), CC 17 (Y), centred at 64 |

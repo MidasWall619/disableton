@@ -9,7 +9,7 @@ import com.rmsl.juce.JuceActivity;
 /** JUCE's activity, plus the built-in game controller as MIDI (disableton/src/AndroidGamepad.cpp). */
 public class GamepadActivity extends JuceActivity
 {
-    private static native boolean gamepadButton (int keyCode, boolean down);
+    private static native boolean gamepadButton (int keyCode, boolean down, boolean repeat);
     private static native void gamepadAxes (float lx, float ly, float rx, float ry, float lt, float rt);
 
     private static boolean fromController (int source)
@@ -25,10 +25,8 @@ public class GamepadActivity extends JuceActivity
         if (fromController (event.getSource())
             && (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP))
         {
-            if (event.getRepeatCount() > 0 && gamepadButton (event.getKeyCode(), true))
-                return true;
-            if (event.getRepeatCount() == 0
-                && gamepadButton (event.getKeyCode(), action == KeyEvent.ACTION_DOWN))
+            if (gamepadButton (event.getKeyCode(), action == KeyEvent.ACTION_DOWN,
+                               event.getRepeatCount() > 0))
                 return true;
         }
         return super.dispatchKeyEvent (event);
