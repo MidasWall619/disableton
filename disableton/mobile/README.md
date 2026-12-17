@@ -45,11 +45,18 @@ Every button can be reassigned in Edit > Controller Buttons... (saved on the dev
 | L2 / R2 | Stop / Record (as keys, or analog triggers past halfway) |
 | D-pad | Drum pads: up kick (36), right hat (42), down clap (39), left shaker (82) |
 | R1, L3 | MIDI buttons: CC 25, CC 28 (127 held, 0 released), for MIDI Learn |
-| R3 | Bottom screen: mixer / browser (once the two-screen layout lands) |
+| R3 | Bottom screen: mixer / file browser |
 | Start, Select | Ordinary keys |
 | Left stick | Pitch bend sideways; CC 1 up, CC 2 down |
 | Right stick | CC 16 (X), CC 17 (Y), centred at 64 |
 | Analog triggers | Also CC 18, CC 19 |
+
+## Second screen (Android, AYN Thor)
+
+`src/AndroidSecondScreen.cpp` puts the mixer on a second display (the Thor's bottom screen) through
+an Android `Presentation`; the arrangement stays on the main screen. R3 swaps the mixer for the
+file browser, where double-clicking an audio or MIDI file places it on the selected track at the
+edit cursor (a new track when none is selected).
 
 ## USB keyboard and MIDI
 

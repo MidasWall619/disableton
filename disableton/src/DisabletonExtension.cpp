@@ -9,6 +9,7 @@
 #include "disableton/Automation.hpp"
 #if JUCE_ANDROID
     #include "disableton/GamepadMapper.hpp"
+    #include "disableton/SecondScreen.hpp"
 #endif
 #include "disableton/StartingSong.hpp"
 #include "disableton/TrackActivators.hpp"
@@ -55,6 +56,7 @@ class DisabletonExtension final : public magda::extensions::Extension,
             magda::Menu::Edit, magda::MenuSection::End, [](magda::MenuItems& items) {
                 items.addItem("Controller Buttons...", [] { gamepad::showButtonMapper(); });
             });
+        secondscreen::start();
 #endif
     }
 
@@ -64,6 +66,7 @@ class DisabletonExtension final : public magda::extensions::Extension,
         menus.removeContribution(transportItems_);
 #if JUCE_ANDROID
         menus.removeContribution(controllerItems_);
+        secondscreen::stop();
 #endif
         menus.removeCommandTarget(this);
     }

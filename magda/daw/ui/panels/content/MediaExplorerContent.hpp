@@ -57,6 +57,10 @@ class MediaExplorerContent : public PanelContent,
      */
     void setAudioEngine(magda::AudioEngine* engine);
 
+    /// DISABLETON: when set, double-clicking an audio or MIDI file hands it here instead of
+    /// previewing it (the Thor's bottom screen loads it onto the arrangement).
+    std::function<void(const juce::File&)> onFileChosen;
+
     // FileBrowserListener
     void selectionChanged() override;
     void fileClicked(const juce::File& file, const juce::MouseEvent& e) override;

@@ -13,6 +13,7 @@
 #include "core/UndoManager.hpp"
 #include "disableton/GamepadMidi.hpp"
 #include "disableton/GamepadMapper.hpp"
+#include "disableton/SecondScreen.hpp"
 #include "ui/components/common/Toast.hpp"
 #include "ui/windows/CommandIDs.hpp"
 #include "ui/windows/MenuManager.hpp"
@@ -140,6 +141,7 @@ void perform(const ButtonInfo& button, Action action, bool down) {
         case Action::Metronome: runCommand(magda::CommandIDs::toggleMetronome); break;
         case Action::BounceInPlace: bounceInPlace(); break;
         case Action::ToggleAutomation: toggleAutomation(); break;
+        case Action::BottomScreen: secondscreen::toggleMixerAndBrowser(); break;
         default: break;
     }
 }

@@ -2282,6 +2282,11 @@ void MediaExplorerContent::fileDoubleClicked(const juce::File& file) {
     if (previewLockedForIndexing_) {
         return;
     }
+    // DISABLETON: a chosen-file hook takes audio and MIDI files instead of previewing them.
+    if (onFileChosen && (isAudioFile(file) || isMidiFile(file))) {
+        onFileChosen(file);
+        return;
+    }
     // Only audio files can be played on double-click
     if (isAudioFile(file)) {
         loadFileForPreview(file);
