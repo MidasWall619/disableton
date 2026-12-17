@@ -350,6 +350,8 @@ juce_add_binary_data(MagdaAssets
     ../../assets/icons/cloud_providers/openrouter.svg
     # App logo
     ../../assets/magda-lisa-splash.svg
+    # DISABLETON: our black cat takes her place on the splash and About box
+    ../../disableton/assets/black-cat-splash.svg
     ../../assets/conceptual-machines-badge.svg
     # Curated alias dictionaries (JSON path is reserved for third-party
     # plugin packs; MAGDA-internal plugin aliases live in
@@ -362,6 +364,8 @@ juce_add_binary_data(MagdaAssets
     # themes and the user's own files (see UserTheme.cpp).
     ../../assets/themes/concrete_warehouse.json
     ../../assets/themes/neon_cyberpunk.json
+    # DISABLETON: our Wasp theme, the default (disableton/include/disableton/Layout.hpp)
+    ../../disableton/assets/themes/wasp.json
 )
 
 # =============================================================================

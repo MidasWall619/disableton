@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "TrackChainContent.hpp"
+#if DISABLETON
+    #include "disableton/Honeycomb.hpp"
+#endif
 
 #include <BinaryData.h>
 
@@ -1661,6 +1664,10 @@ void TrackChainContent::hideGlobalMacroEditor() {
 
 void TrackChainContent::paint(juce::Graphics& g) {
     g.fillAll(ActiveTheme::getPanelBackgroundColour());
+#if DISABLETON  // Honeycomb behind the device chain (disableton/include/disableton/Honeycomb.hpp)
+    static disableton::Honeycomb honeycomb;
+    honeycomb.paint(g, getLocalBounds().toFloat(), ActiveTheme::getAccentColour());
+#endif
 
     if (selectedTrackId_ != magda::INVALID_TRACK_ID) {
         auto bounds = getLocalBounds();

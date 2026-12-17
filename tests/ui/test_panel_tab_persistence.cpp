@@ -18,10 +18,13 @@ using magda::daw::ui::applyPersistedTabOrder;
 using magda::daw::ui::contentTypeFromId;
 using magda::daw::ui::getContentTypeId;
 #if DISABLETON
-// DISABLETON: these tests drive MAGDA's own layout, AI chat tab included; ours hides that tab.
+// DISABLETON: these tests drive MAGDA's own layout, AI chat tab included; ours hides that tab
+// and puts the browser on the other side.
 namespace {
 magda::daw::ui::AllPanelStates getDefaultPanelStates() {
     auto states = magda::daw::ui::getDefaultPanelStates();
+    if (disableton::kBrowserOnLeft)
+        std::swap(states.leftPanel.tabs, states.rightPanel.tabs);
     states.rightPanel.tabs.insert(states.rightPanel.tabs.begin() + 1,
                                   magda::daw::ui::PanelContentType::AIChatConsole);
     return states;

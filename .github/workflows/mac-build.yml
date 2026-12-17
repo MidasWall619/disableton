@@ -121,6 +121,36 @@ jobs:
             "Disableton-${SHORT_SHA}-mac-arm64.dmg"
           echo "DMG=Disableton-${SHORT_SHA}-mac-arm64.dmg" >> "$GITHUB_ENV"
 
+      # Opens the built app on the runner's screen and photographs it, for the play-test notes.
+      # Best effort: a missing picture never fails the build.
+      - name: Screenshots
+        continue-on-error: true
+        run: |
+          APP="build/magda/daw/magda_daw_app_artefacts/Release/Disableton.app"
+          mkdir -p screenshots
+          open "$APP"
+          sleep 1.5
+          screencapture -x screenshots/0-splash.png
+          sleep 43
+          osascript -e 'tell application "Disableton" to activate' || true
+          osascript -e 'tell application "System Events" to tell process "Disableton" to set position of window 1 to {0, 25}' || true
+          osascript -e 'tell application "System Events" to tell process "Disableton" to set size of window 1 to {1900, 1050}' || true
+          sleep 5
+          screencapture -x screenshots/1-arrangement.png
+          osascript -e 'tell application "System Events" to key code 48' || true
+          sleep 4
+          screencapture -x screenshots/2-session.png
+          pkill -x Disableton || true
+
+      - name: Upload screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disableton-screenshots
+          path: screenshots/
+          retention-days: 30
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -144,6 +174,9 @@ jobs:
           First launch only: System Settings > Privacy & Security > Open Anyway."
           if gh release view mac-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload mac-latest Disableton.dmg --clobber --repo "$GITHUB_REPOSITORY"
+            for shot in screenshots/*.png; do
+              [ -f "$shot" ] && gh release upload mac-latest "$shot" --clobber --repo "$GITHUB_REPOSITORY"
+            done
             gh release edit mac-latest --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
           else
             gh release create mac-latest Disableton.dmg --repo "$GITHUB_REPOSITORY" \

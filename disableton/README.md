@@ -14,7 +14,12 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/BeatsStretcher.hpp` | Beats warping for drums, with its hit detector |
 | `include/disableton/StretchModes.hpp` | The project-file number for the Beats warp mode (1001) |
 | `include/disableton/StartingSong.hpp` | Our starting song, built in each new project |
-| `assets/app_icon.png` | Our icon (1024x1024) |
+| `include/disableton/Layout.hpp` | Where the panels sit, the default theme, scanning on launch |
+| `include/disableton/AbletonPlugins.hpp` | Finds the custom plug-in folders set in Ableton Live's preferences |
+| `include/disableton/Honeycomb.hpp` | The faint honeycomb behind the transport and device chain |
+| `assets/black-cat-splash.svg` | Our black cat on the splash screen and About box (eyes pulse on the beat) |
+| `assets/themes/wasp.json` | Our colour theme, Wasp: yellow on dark purple |
+| `assets/app_icon.png` | Blank placeholder icon (1024x1024) until our logo is ready |
 | `tests/test_disableton.cpp` | Tests for all of the above, run with MAGDA's own tests |
 | `tools/make_presets.py` | Writes our factory device presets into `resources/presets/Devices/` |
 | `PLAYTEST.md` | How to install and try a build, in plain words |
@@ -70,6 +75,12 @@ app code.
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
 | `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
+| `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
+| `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
+| `magda/daw/ui/themes/UserTheme.cpp`, `magda/daw/CMakeLists.txt` | The Wasp theme and black cat are built in |
+| `magda/daw/core/Config.cpp` (also) | Adds Live's custom plug-in folders; scans for new plug-ins on launch |
+| `magda/daw/ui/dialogs/Mascot.cpp` | The black cat in place of MAGDA Lisa |
+| `magda/daw/ui/panels/TransportPanel.cpp`, `content/TrackChainContent.cpp` | Honeycomb background |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |
 
@@ -78,6 +89,21 @@ app code.
 The Mac build (`.github/workflows/mac-build.yml`) configures with `MAGDA_LOCAL_LLM=OFF`
 (local AI models and speech to text) and `MAGDA_HAVE_CLAP=OFF` (AI sound search). MAGDA's
 remote control stays off, as MAGDA ships it.
+
+## Layout
+
+Transport across the top. Browser (Plugins, Samples) on the left. Arrangement or Session in the
+middle, with track headers to the right of the clips; Session has each track's mixer strip under
+its clips and the main output at the far right. Clip editors and the device chain along the
+bottom. The inspector is on the right, collapsed to a thin bar until clicked. Colours: Wasp.
+A Preferences change to any of these is kept.
+
+## Plug-ins
+
+Disableton loads VST3 and Audio Unit plug-ins (not VST2). It searches the standard folders
+(/Library/Audio/Plug-Ins/VST3 and Components, and the same under your home folder), plus any
+custom folder set in Ableton Live's preferences that holds VST3s or Audio Units. It checks for
+new plug-ins each time it opens.
 
 ## Live's keys
 
