@@ -13,6 +13,7 @@
 #include "disableton/AbletonPlugins.hpp"
 #include "disableton/Automation.hpp"
 #include "disableton/BeatsStretcher.hpp"
+#include "disableton/GamepadMidi.hpp"
 #include "disableton/Disableton.hpp"
 #include "disableton/Layout.hpp"
 #include "disableton/LiveKeymap.hpp"
@@ -620,4 +621,29 @@ TEST_CASE("Only folders holding VST3s or Audio Units are added", "[disableton]")
     CHECK(disableton::tooBroadToSearch(juce::File("/Users")));
     CHECK_FALSE(disableton::tooBroadToSearch(root));
     root.deleteRecursively();
+}
+
+TEST_CASE("Game controller: buttons play drum notes, R3 and the D-pad stay free", "[disableton]") {
+    using namespace disableton::gamepad;
+    CHECK(noteFor(A) == 36);
+    CHECK(noteFor(B) == 38);
+    CHECK_FALSE(noteFor(107).has_value());  // R3
+    CHECK_FALSE(noteFor(19).has_value());   // D-pad up
+}
+
+TEST_CASE("Game controller: sticks send only what changed", "[disableton]") {
+    using namespace disableton::gamepad;
+    AxisState state;
+    CHECK(state.update({0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}).empty());  // inside the dead zone
+
+    const auto right = state.update({1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
+    REQUIRE(right.size() == 1);
+    CHECK(right[0].isPitchWheel());
+    CHECK(right[0].getPitchWheelValue() == 16383);
+
+    const auto up = state.update({1.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f});
+    REQUIRE(up.size() == 1);
+    CHECK(up[0].isControllerOfType(kModCc));
+    CHECK(up[0].getControllerValue() == 127);
+    CHECK(state.update({1.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f}).empty());
 }
