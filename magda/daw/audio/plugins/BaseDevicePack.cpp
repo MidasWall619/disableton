@@ -24,6 +24,7 @@
 #include "plugins/PolyStepSequencerPlugin.hpp"
 #include "plugins/SidechainPlugin.hpp"
 #include "plugins/SpectralFxPlugin.hpp"
+#include "plugins/SpectralToolPlugins.hpp"  // DISABLETON
 #include "plugins/SpectrumAnalyzerPlugin.hpp"
 #include "plugins/StepSequencerPlugin.hpp"
 #include "plugins/ToneGeneratorPlugin.hpp"
@@ -256,6 +257,29 @@ void registerNativeDevices(InternalPluginRegistry& registry) {
                 "Now and then moves a note: Chance of a move, by up to Choices times Step "
                 "semitones in the chosen Direction. Skip drops notes at random.",
                 createDevice<RandomPlugin>);
+    // DISABLETON: our spectral effects.
+    add(registry, {.pluginId = FreezePlugin::xmlTypeName,
+                   .displayName = "Freeze",
+                   .browserCategory = "Spectral",
+                   .description = "Holds the sound's spectrum so it rings on as a pad (Freeze), "
+                                  "or smears each frequency's level over time (Blur).",
+                   .createMode = InternalPluginCreateMode::FreshValueTree,
+                   .showInBrowser = true,
+                   .tags = kSpectralFxTags,
+                   .tagCount = static_cast<int>(std::size(kSpectralFxTags)),
+                   .createDevice = createDevice<FreezePlugin>});
+    add(registry, {.pluginId = VocoderPlugin::xmlTypeName,
+                   .displayName = "Vocoder",
+                   .browserCategory = "Spectral",
+                   .description = "Makes the carrier (a sidechain, noise or a buzz at Pitch) speak "
+                                  "with the shape of the input. Bands, Low and High set the "
+                                  "resolution and range; Formant moves the voice up or down; "
+                                  "Unvoiced lets consonants through.",
+                   .createMode = InternalPluginCreateMode::FreshValueTree,
+                   .showInBrowser = true,
+                   .tags = kSpectralFxTags,
+                   .tagCount = static_cast<int>(std::size(kSpectralFxTags)),
+                   .createDevice = createDevice<VocoderPlugin>});
     add(registry,
         {.pluginId = StepSequencerPlugin::xmlTypeName,
          .displayName = "Step Sequencer",

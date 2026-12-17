@@ -87,8 +87,11 @@ app code.
 | `tests/dsp/test_repeater.cpp` | Tests for the Repeater |
 | `magda/devices/faust/effects/Looper.*`, `MagdaLooperCompiledPlugin.*`, `CompiledLooperView.*` | Our Looper: record, play, overdub, stop, clear; free or bar length; speed, reverse, feedback |
 | `tests/dsp/test_looper.cpp` | Tests for the Looper |
+| `magda/devices/spectral/SpectralTools.*` (new), `magda/devices/CMakeLists.txt` | Our Freeze (spectral hold and blur) and Vocoder (sidechain, noise or buzz carrier; bands, formant) |
+| `magda/daw/audio/plugins/SpectralToolPlugins.hpp` (new), `BaseDevicePack.cpp`, `magda/daw/audio/CMakeLists.txt` | Both in the browser (Spectral) |
+| `tests/dsp/test_spectral_tools.cpp` | Tests for both |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls; the Echo; the MIDI tools; the Auto Pan; the Gate's and Phaser's new controls; the Kit Bus; the Overdrive; the Repeater; the Looper; Freeze; the Vocoder |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `magda/daw/ui/panels/state/PanelState.hpp` (also) | Browser on the window's left, inspector on the right |
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |

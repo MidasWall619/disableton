@@ -749,6 +749,7 @@ set(TEST_SOURCES
     list(APPEND TEST_SOURCES dsp/test_overdrive.cpp)
     list(APPEND TEST_SOURCES dsp/test_repeater.cpp)
     list(APPEND TEST_SOURCES dsp/test_looper.cpp)
+    list(APPEND TEST_SOURCES dsp/test_spectral_tools.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)
