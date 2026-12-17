@@ -90,11 +90,16 @@ jobs:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
 
-      # The newest installed NDK, and the system CMake (the SDK's own is older than the 3.24 we need).
+      # NDK 28, the one JUCE's Android exporter names: NDK 30's AAudio headers clash with JUCE's copy
+      # of Oboe. And the system CMake (the SDK's own is older than the 3.24 we need).
       - name: Point Gradle at the SDK, NDK and CMake
         run: |
-          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          echo "DISABLETON_NDK_VERSION=$(basename "$NDK_DIR")" >> "$GITHUB_ENV"
+          NDK_VERSION=28.1.13356709
+          ls "$ANDROID_HOME/ndk"
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          fi
+          echo "DISABLETON_NDK_VERSION=$NDK_VERSION" >> "$GITHUB_ENV"
           CMAKE_BIN="$(command -v cmake)"
           cmake --version | head -1
           {
@@ -103,7 +108,6 @@ jobs:
           } > disableton/mobile/android/local.properties
           ln -sf "$(command -v ninja)" "$(dirname "$CMAKE_BIN")/ninja" 2>/dev/null || sudo ln -sf "$(command -v ninja)" "$(dirname "$CMAKE_BIN")/ninja" || true
           cat disableton/mobile/android/local.properties
-          echo "NDK: $NDK_DIR"
 
       - name: Build
         run: |
