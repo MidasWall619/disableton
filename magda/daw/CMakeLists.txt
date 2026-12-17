@@ -969,7 +969,9 @@ if(MSVC)
     target_link_options(magda_daw_app PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 
-install(TARGETS magda_daw_app DESTINATION bin)
+if(NOT MAGDA_MOBILE)  # DISABLETON: phones package the app themselves
+    install(TARGETS magda_daw_app DESTINATION bin)
+endif()
 
 # =============================================================================
 # Post-build resource copies

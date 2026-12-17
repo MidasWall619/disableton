@@ -484,10 +484,13 @@ endif()
 
 
 # Install rules
-install(TARGETS magda_daw_app
-    BUNDLE DESTINATION .
-    RUNTIME DESTINATION bin
-)
+# DISABLETON: a phone app ships as a packaged .ipa or .apk, never through install().
+if(NOT MAGDA_MOBILE)
+    install(TARGETS magda_daw_app
+        BUNDLE DESTINATION .
+        RUNTIME DESTINATION bin
+    )
+endif()
 if(NOT APPLE)
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/lang"
         DESTINATION bin
