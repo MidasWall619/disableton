@@ -232,6 +232,10 @@ class PluginScannerApplication : public juce::JUCEApplicationBase {
     }
 
     void initialise(const juce::String& commandLine) override {
+#if DISABLETON && JUCE_MAC
+        // One scanner runs per plug-in; without this each showed in the Dock as another app.
+        juce::Process::setDockIconVisible(false);
+#endif
         initLog();
         log("[Scanner] Starting with args: " + commandLine.toStdString());
 

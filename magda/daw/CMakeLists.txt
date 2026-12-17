@@ -894,6 +894,11 @@ target_compile_definitions(magda_plugin_scanner
 if(APPLE)
     # Keep scanner exports aligned with the host app.
     target_link_options(magda_plugin_scanner PRIVATE "-Wl,-exported_symbol,_main")
+    # DISABLETON: an embedded Info.plist makes the scanner a background agent, so the scanners
+    # running during a plug-in scan never show in the Dock.
+    target_link_options(magda_plugin_scanner PRIVATE
+        "LINKER:-sectcreate,__TEXT,__info_plist,${CMAKE_SOURCE_DIR}/disableton/packaging/scanner-Info.plist")
+    target_compile_definitions(magda_plugin_scanner PRIVATE DISABLETON=1)
     target_link_libraries(magda_plugin_scanner
         PRIVATE
         "-framework AudioUnit"
