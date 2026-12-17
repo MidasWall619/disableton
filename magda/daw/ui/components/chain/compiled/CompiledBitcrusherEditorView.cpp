@@ -132,6 +132,14 @@ void CompiledBitcrusherEditorView::paint(juce::Graphics& g) {
 }
 
 const CompiledPresentationSpec& getMagdaBitcrusherPresentation() {
+    // DISABLETON: knob pages for the crush, its grit, and its tone.
+    using Crush = magda::daw::audio::compiled::MagdaBitcrusherCompiledPlugin;
+    static constexpr int kKnobSlots[] = {
+        Crush::kRateSlot,      Crush::kBitsSlot,   Crush::kDriveSlot,  //
+        Crush::kJitterSlot,    Crush::kDitherSlot, Crush::kCurveSlot,  //
+        Crush::kPreFilterSlot, Crush::kToneSlot,   Crush::kOutputSlot,
+    };
+    static constexpr const char* kKnobPages[] = {"Crush", "Grit", "Tone"};
     static const CompiledPresentationSpec kSpec{
         .pluginId = magda::daw::audio::compiled::MagdaBitcrusherCompiledPlugin::xmlTypeName,
         .layoutCellCount =
@@ -140,6 +148,9 @@ const CompiledPresentationSpec& getMagdaBitcrusherPresentation() {
         .createPanel = [](juce::String pluginId) -> std::unique_ptr<CompiledDevicePanel> {
             return std::make_unique<CompiledBitcrusherEditorView>(pluginId);
         },
+        .knobSlots = kKnobSlots,
+        .knobColumns = 3,
+        .knobPageNames = kKnobPages,
         .mixSlot = magda::daw::audio::compiled::MagdaBitcrusherCompiledPlugin::kMixSlot,
     };
     return kSpec;

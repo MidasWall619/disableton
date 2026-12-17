@@ -740,6 +740,7 @@ set(TEST_SOURCES
     list(APPEND TEST_SOURCES dsp/test_factory_presets.cpp)
     list(APPEND TEST_SOURCES dsp/test_bus_compressor.cpp)
     list(APPEND TEST_SOURCES dsp/test_hybrid_reverb.cpp)
+    list(APPEND TEST_SOURCES dsp/test_bitcrusher_depth.cpp)
     list(APPEND TEST_SOURCES dsp/test_multiband_upward.cpp)
     list(APPEND TEST_SOURCES dsp/test_eq_slopes.cpp)
     list(APPEND TEST_SOURCES dsp/test_device_readings.cpp)

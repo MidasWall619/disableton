@@ -56,6 +56,27 @@ std::vector<SlotInfo> Bitcrusher::slotInfos() const {
                           .minValue = -24.0f,
                           .maxValue = 12.0f,
                           .defaultValue = 0.0f};
+    // DISABLETON: clock jitter, dither, an anti-alias pre filter and the Warm curve.
+    infos[kJitterSlot] = {.name = "Jitter",
+                          .scale = sdk::ParameterScale::Linear,
+                          .minValue = 0.0f,
+                          .maxValue = 1.0f,
+                          .defaultValue = 0.0f};
+    infos[kDitherSlot] = {.name = "Dither",
+                          .scale = sdk::ParameterScale::Linear,
+                          .minValue = 0.0f,
+                          .maxValue = 1.0f,
+                          .defaultValue = 0.0f};
+    infos[kPreFilterSlot].name = "Pre Filter";
+    infos[kPreFilterSlot].scale = sdk::ParameterScale::Discrete;
+    infos[kPreFilterSlot].choices = {"Off", "On"};
+    infos[kPreFilterSlot].minValue = 0.0f;
+    infos[kPreFilterSlot].maxValue = 1.0f;
+    infos[kCurveSlot].name = "Curve";
+    infos[kCurveSlot].scale = sdk::ParameterScale::Discrete;
+    infos[kCurveSlot].choices = {"Linear", "Warm"};
+    infos[kCurveSlot].minValue = 0.0f;
+    infos[kCurveSlot].maxValue = 1.0f;
 
     return infos;
 }

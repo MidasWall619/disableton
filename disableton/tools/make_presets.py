@@ -164,6 +164,27 @@ PRESETS = {
             "Engine": 0, "Decay": 35.0, "Damping": 20.0, "Low Cut": 250.0, "Mix": 0.3,
         },
     },
+    ("Bitcrusher", "magda_bitcrusher"): {
+        # Pre Filter and Curve: 0 Off / Linear, 1 On / Warm.
+        "Console 8-Bit": {"Rate": 11025.0, "Bits": 8.0, "Mix": 1.0},
+        "Old Sampler": {
+            "Rate": 26040.0, "Bits": 12.0, "Pre Filter": 1, "Curve": 1, "Tone": 12000.0,
+        },
+        "Telephone Grit": {
+            "Rate": 8000.0, "Bits": 8.0, "Curve": 1, "Pre Filter": 1, "Tone": 3400.0,
+            "Drive": 6.0,
+        },
+        "Crunchy Drums": {"Rate": 16000.0, "Bits": 6.0, "Drive": 8.0, "Mix": 0.6},
+        "Wobbly Tape Crush": {
+            "Rate": 12000.0, "Bits": 10.0, "Jitter": 0.6, "Tone": 8000.0, "Mix": 0.8,
+        },
+        "Destroyed": {"Rate": 1500.0, "Bits": 3.0, "Drive": 12.0, "Jitter": 0.3},
+        "Soft Lo-Fi": {
+            "Rate": 22050.0, "Bits": 9.0, "Dither": 0.7, "Pre Filter": 1, "Tone": 9000.0,
+            "Mix": 0.7,
+        },
+        "Bit Fuzz": {"Rate": 48000.0, "Bits": 2.0, "Drive": 18.0, "Tone": 6000.0, "Mix": 0.5},
+    },
 }
 
 

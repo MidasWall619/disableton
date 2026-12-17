@@ -51,15 +51,18 @@ app code.
 | `magda/daw/ui/components/chain/compiled/CompiledFilterCurveView.cpp` | Filter knob pages (Filter, Slope, LFO, Speed, Env, Key); the curve follows the LFO |
 | `tests/dsp/test_filter_modulation.cpp`, `tests/CMakeLists.txt` | Tests for the Filter's modulation |
 | `magda/devices/faust/effects/BusCompressor.hpp`, `.cpp` | Our Bus Compressor (stepped ratio and times, Auto release, Range, soft clip, sidechain) |
-| `magda/devices/CMakeLists.txt`, `PortableModule.cpp` | Build and list the Bus Compressor; the Hybrid Reverb |
+| `magda/devices/CMakeLists.txt`, `PortableModule.cpp` | Build and list the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls |
 | `magda/daw/audio/plugins/compiled/MagdaBusCompressorCompiledPlugin.*`, `CompiledPluginRegistry.cpp`, `magda/daw/audio/CMakeLists.txt` | The Bus Compressor in the app's browser (Dynamics) |
 | `magda/daw/ui/components/chain/compiled/CompiledBusCompressorView.*`, `CompiledPluginPresentation.cpp`, `chain/CMakeLists.txt` | Its gain-reduction meter and knob pages |
-| `tests/dsp/test_bus_compressor.cpp` | Tests for the Bus Compressor; the Hybrid Reverb |
+| `tests/dsp/test_bus_compressor.cpp` | Tests for the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls |
 | `magda/devices/faust/effects/HybridReverb.hpp`, `.cpp` | Our Hybrid Reverb: zero-latency convolution with nine synthesised spaces, an 8-line algorithmic reverb (size, decay, diffusion, damping, modulation, freeze), serial or parallel, ducking |
 | `MagdaHybridReverbCompiledPlugin.*`, `CompiledHybridReverbView.*` (beside the Bus Compressor's) | The Hybrid Reverb in the browser (Reverb), its decay picture and knob pages |
-| `tests/dsp/test_hybrid_reverb.cpp` | Tests for the Hybrid Reverb |
+| `tests/dsp/test_hybrid_reverb.cpp` | Tests for the Hybrid Reverb; the Bitcrusher's new controls |
+| `magda/daw/audio/faust_dsp/compiled/distortion/magda_bitcrusher.dsp`, `magda/devices/faust/effects/Bitcrusher.*` | Bitcrusher: any rate (fractional clock), Jitter, Dither, Pre Filter, Warm curve |
+| `magda/daw/ui/components/chain/compiled/CompiledBitcrusherEditorView.cpp` | Bitcrusher knob pages |
+| `tests/dsp/test_bitcrusher_depth.cpp` | Tests for the Bitcrusher's new controls |
 | `tests/dsp/test_factory_presets.cpp` | Every factory preset reads and fits its device |
-| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb |
+| `tests/device_param_schema.txt` | The Filter's new controls, after its old ones; the Bus Compressor; the Hybrid Reverb; the Bitcrusher's new controls |
 | `resources/presets/Devices/` | Our factory presets (made by `tools/make_presets.py`) |
 | `.gitattributes` | The Chinese UI font is a plain file, not Git LFS |
 | `.github/magda-workflows-off/` | MAGDA's GitHub automations, Dependabot and CODEOWNERS, moved so they don't run |

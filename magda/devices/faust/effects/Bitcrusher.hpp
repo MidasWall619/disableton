@@ -28,7 +28,12 @@ class Bitcrusher : public CompiledEffect {
     static constexpr int kToneSlot = 3;
     static constexpr int kMixSlot = 4;
     static constexpr int kOutputSlot = 5;
-    static constexpr int kHostSlotCount = 6;
+    // DISABLETON
+    static constexpr int kJitterSlot = 6;
+    static constexpr int kDitherSlot = 7;
+    static constexpr int kPreFilterSlot = 8;
+    static constexpr int kCurveSlot = 9;
+    static constexpr int kHostSlotCount = 10;
 
     std::string devicePluginId() const override {
         return xmlTypeName;

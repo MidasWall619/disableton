@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 
+#include "devices/faust/effects/Bitcrusher.hpp"
 #include "devices/faust/effects/BusCompressor.hpp"
 #include "devices/faust/effects/Compressor.hpp"
 #include "devices/faust/effects/HybridReverb.hpp"
@@ -32,6 +33,7 @@ std::unique_ptr<faust::CompiledEffect> deviceFor(const std::string& pluginId) {
             {faust::HybridReverb::xmlTypeName,
              [] { return std::make_unique<faust::HybridReverb>(); }},
             {faust::Reverb::xmlTypeName, [] { return std::make_unique<faust::Reverb>(); }},
+            {faust::Bitcrusher::xmlTypeName, [] { return std::make_unique<faust::Bitcrusher>(); }},
         };
     const auto it = kDevices.find(pluginId);
     return it != kDevices.end() ? it->second() : nullptr;
