@@ -96,6 +96,7 @@ jobs:
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
+            -DMAGDA_FULL_VERSION="$(cat disableton/VERSION)" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
@@ -107,12 +108,19 @@ jobs:
           cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(sysctl -n hw.ncpu)"
           ccache -s
 
+      # The user's own plug-ins, built from source and packed inside the download
+      # (disableton/include/disableton/StockPlugins.hpp).
+      - name: Build stock plug-ins
+        run: disableton/packaging/stock_plugins.sh "$RUNNER_TEMP/stock" -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64
+
       # Ad-hoc signature: Apple Silicon refuses to run a bundle whose signature broke when the
       # build copied the plug-in scanner into it.
       - name: Sign (ad hoc) and package
         run: |
           APP="build/magda/daw/magda_daw_app_artefacts/Release/Disableton.app"
           test -d "$APP" || { find build -name "*.app" -maxdepth 6; exit 1; }
+          mkdir -p "$APP/Contents/Resources/Plugins"
+          cp -R "$RUNNER_TEMP"/stock/. "$APP/Contents/Resources/Plugins/"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
@@ -168,7 +176,7 @@ jobs:
           BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           cp "$DMG" Disableton.dmg
-          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+          NOTES="Version $(cat disableton/VERSION), built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
 
           Install: open Disableton.dmg and drag Disableton onto Applications.
           First launch only: System Settings > Privacy & Security > Open Anyway."

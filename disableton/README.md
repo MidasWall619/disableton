@@ -16,6 +16,7 @@ names this folder in `MAGDA_EXTENSION_DIRS` by default.
 | `include/disableton/StartingSong.hpp` | Our starting song, built in each new project |
 | `include/disableton/Layout.hpp` | Where the panels sit, the default theme, scanning on launch |
 | `include/disableton/AbletonPlugins.hpp` | Finds the custom plug-in folders set in Ableton Live's preferences |
+| `include/disableton/StockPlugins.hpp`, `packaging/stock_plugins.sh` | Your own plug-ins, built and packed into every download |
 | `include/disableton/Honeycomb.hpp` | The faint honeycomb behind the transport and device chain, drawn once and kept as a picture |
 | `assets/black-cat-splash.svg` | Our black cat on the splash screen and About box (eyes pulse on the beat) |
 | `assets/themes/wasp.json` | Our colour theme, Wasp: yellow on dark purple |
@@ -106,6 +107,7 @@ app code.
 | `magda/daw/core/Config.hpp`, `Config.cpp` | Wasp theme, track headers right of the clips, inspector collapsed; older settings take these up once |
 | `magda/daw/ui/themes/UserTheme.cpp`, `magda/daw/CMakeLists.txt` | The Wasp theme and black cat are built in |
 | `magda/daw/core/Config.cpp` (also) | Adds Live's custom plug-in folders; scans for new plug-ins on launch |
+| `magda/daw/engine/PluginScanCoordinator.cpp` | Also searches the plug-ins packed inside the app (`include/disableton/StockPlugins.hpp`) |
 | `magda/daw/engine/plugin_scanner_main.cpp`, `magda/daw/CMakeLists.txt` (also) | The plug-in scanner stays out of the Dock (`packaging/scanner-Info.plist`) |
 | `magda/daw/ui/dialogs/Mascot.hpp`, `Mascot.cpp` | The black cat in place of MAGDA Lisa; her eye glow is blurred once and only repaints when it changes |
 | `magda/daw/ui/panels/TransportPanel.cpp`, `content/TrackChainContent.cpp` | Honeycomb background |
