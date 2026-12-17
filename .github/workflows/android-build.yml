@@ -59,7 +59,12 @@ jobs:
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache
+        # JUCE first builds its own helper, juceaide, for this Linux machine; it needs these headers.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ccache libfreetype-dev libfontconfig1-dev \
+            libasound2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev \
+            libgl-dev libcurl4-openssl-dev
 
       # Turns the built-in devices' .dsp files into C++ during the build, so it runs on this machine.
       - name: Build Linux Faust compiler
