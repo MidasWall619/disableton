@@ -59,8 +59,16 @@ jobs:
           git -C third_party/faust submodule update --init --depth 1 libraries
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
+      # Homebrew has no ready-made Intel packages any more and builds them from source for hours,
+      # so an Intel runner takes Ninja from pip and builds without ccache.
       - name: Install build tools
-        run: brew install ninja ccache
+        run: |
+          if [ "$ARCH" = arm64 ]; then
+            brew install ninja ccache
+          else
+            python3 -m pip install --user --break-system-packages ninja
+            echo "$(python3 -m site --user-base)/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Cache keys
         id: keys
@@ -102,16 +110,15 @@ jobs:
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            $(command -v ccache > /dev/null && echo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache) \
             ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
             ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build', github.workspace) || '' }}
 
       - name: Build
         run: |
-          ccache -z
+          command -v ccache > /dev/null && ccache -z
           cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(sysctl -n hw.ncpu)"
-          ccache -s
+          command -v ccache > /dev/null && ccache -s || true
 
       # Ad-hoc signature: Apple Silicon refuses to run a bundle whose signature broke when the
       # build copied the plug-in scanner into it.
