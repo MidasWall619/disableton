@@ -75,7 +75,15 @@ TEST_CASE("Every device manifest keeps the frozen ids and indices", "[devices][m
     // effects and 4OSC the catalog does not register, which no SDK device stands behind.
     const std::set<juce::String> engineHosted{"4bandEq", "4osc",         "compressor", "delay",
                                               "lowpass", "pitchShifter", "reverb",     "volume"};
+    // BaseDevicePack registers the debug device only in debug builds.
+#if JUCE_DEBUG
+    constexpr bool debugBuild = true;
+#else
+    constexpr bool debugBuild = false;
+#endif
     for (const auto& [pluginId, device] : frozen) {
+        if (!debugBuild && pluginId == "debugAllControls")
+            continue;
         if (!device.ids.empty()) {
             INFO(pluginId);
             CHECK((accounted.contains(pluginId) || engineHosted.contains(pluginId)));
