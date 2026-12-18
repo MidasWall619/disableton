@@ -6,6 +6,9 @@
 #include "PluginMetadataStore.hpp"
 #include "core/AppPaths.hpp"
 #include "core/Config.hpp"
+#if DISABLETON
+    #include "disableton/StockPlugins.hpp"
+#endif
 
 #if JUCE_LINUX
     #include <unistd.h>
@@ -242,7 +245,11 @@ std::vector<PluginScanCoordinator::PluginToScan> PluginScanCoordinator::discover
             continue;
 
         auto searchPath = format->getDefaultLocationsToSearch();
+#if DISABLETON  // Plug-ins packed inside Disableton (disableton/StockPlugins.hpp)
+        for (const auto& p : disableton::withStockPluginFolder(customPaths))
+#else
         for (const auto& p : customPaths)
+#endif
             searchPath.add(juce::File(p));
 
         auto files = format->searchPathsForPlugins(searchPath, true, false);
@@ -274,7 +281,12 @@ void PluginScanCoordinator::discoverPlugins() {
         auto searchPath = format->getDefaultLocationsToSearch();
 
         // Append custom plugin directories from config
+#if DISABLETON
+        for (const auto& p :
+             disableton::withStockPluginFolder(Config::getInstance().getCustomPluginPaths()))
+#else
         for (const auto& p : Config::getInstance().getCustomPluginPaths())
+#endif
             searchPath.add(juce::File(p));
 
         auto files = format->searchPathsForPlugins(searchPath, true, false);

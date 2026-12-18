@@ -248,8 +248,11 @@ void FdnReverb::prepare(double sampleRate) {
         const int size = nextPowerOfTwo(longest + 4);
         line.buffer.assign(static_cast<size_t>(size), 0.0f);
         line.mask = size - 1;
-        line.phaseStep = 2.0 * 3.141592653589793 * kLfoHz[static_cast<size_t>(i)] / sampleRate_;
-        line.phase = 0.7 * i;
+        const double step = 2.0 * 3.141592653589793 * kLfoHz[static_cast<size_t>(i)] / sampleRate_;
+        line.stepCos = std::cos(step);
+        line.stepSin = std::sin(step);
+        line.lfoSin = std::sin(0.7 * i);
+        line.lfoCos = std::cos(0.7 * i);
     }
     for (int c = 0; c < 2; ++c)
         for (int a = 0; a < 4; ++a) {
@@ -318,11 +321,11 @@ void FdnReverb::process(float inL, float inR, float& outL, float& outR, const Se
     for (int i = 0; i < kLines; ++i) {
         auto& line = lines_[static_cast<size_t>(i)];
         line.delay += (line.target - line.delay) * 0.0005f;
-        const float delay =
-            std::max(1.0f, line.delay + modDepth_ * static_cast<float>(std::sin(line.phase)));
-        line.phase += line.phaseStep;
-        if (line.phase > 6.283185307179586)
-            line.phase -= 6.283185307179586;
+        const float delay = std::max(1.0f, line.delay + modDepth_ * static_cast<float>(line.lfoSin));
+        // The LFO turns by a fixed rotation each sample instead of calling sin().
+        const double sinNext = line.lfoSin * line.stepCos + line.lfoCos * line.stepSin;
+        line.lfoCos = line.lfoCos * line.stepCos - line.lfoSin * line.stepSin;
+        line.lfoSin = sinNext;
         const float position = static_cast<float>(line.write) - delay;
         const float floorPos = std::floor(position);
         const float frac = position - floorPos;
