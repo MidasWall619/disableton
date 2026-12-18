@@ -101,6 +101,7 @@ jobs:
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
+            -DMAGDA_FULL_VERSION="$(cat disableton/VERSION)" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
@@ -120,6 +121,11 @@ jobs:
           path: .ccache
           key: ccache-linux-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
 
+      # The user's own plug-ins, built from source and packed inside the download
+      # (disableton/include/disableton/StockPlugins.hpp).
+      - name: Build stock plug-ins
+        run: disableton/packaging/stock_plugins.sh "$RUNNER_TEMP/stock" -G Ninja
+
       # Everything the build placed next to the program (sounds, presets, translations,
       # controller scripts...) goes into the AppImage beside it, where the app looks for it.
       - name: Package AppImage
@@ -135,6 +141,8 @@ jobs:
                    "$APPDIR/usr/share/icons/hicolor/256x256/apps"
           cp -a "$BINDIR"/. "$APPDIR/usr/bin/"
           cp "$SCANNER" "$APPDIR/usr/bin/"
+          mkdir -p "$APPDIR/usr/bin/Plugins"
+          cp -R "$RUNNER_TEMP"/stock/. "$APPDIR/usr/bin/Plugins/"
           test -f "$APPDIR/usr/bin/lang/en.json" || { echo "::error::lang/ missing"; exit 1; }
 
           # linuxdeploy refuses icons over 512 px; ours is 1024.
@@ -181,7 +189,7 @@ jobs:
           BUILT_FROM: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           cp "$APPIMAGE" Disableton-linux-x64.AppImage
-          NOTES="Built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
+          NOTES="Version $(cat disableton/VERSION), built $(date -u '+%b %d, %Y %H:%M UTC') from ${BUILT_FROM:0:8}.
 
           Install: right-click Disableton-linux-x64.AppImage, allow executing as a program, double-click it.
           Needs 64-bit Linux from 2024 or newer (Ubuntu 24.04, Mint 22, Debian 13)."

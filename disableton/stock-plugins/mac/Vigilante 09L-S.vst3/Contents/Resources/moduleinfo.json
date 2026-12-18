@@ -1,0 +1,48 @@
+{
+  "Name": "Vigilante 09L-S",
+  "Version": "1.0.0",
+  "Factory Info": {
+    "Vendor": "Vigilante Audio",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB56676C6130394C53",
+      "Category": "Audio Module Class",
+      "Name": "Vigilante 09L-S",
+      "Vendor": "Vigilante Audio",
+      "Version": "1.0.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Sampler",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD56676C6130394C53",
+      "Category": "Component Controller Class",
+      "Name": "Vigilante 09L-S",
+      "Vendor": "Vigilante Audio",
+      "Version": "1.0.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Sampler",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
