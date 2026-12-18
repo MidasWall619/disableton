@@ -1053,4 +1053,9 @@ std::vector<Surface> surfaces() {
 }  // namespace magda::osc_app
 
 // JUCE application startup
+#if JUCE_ANDROID
+// DISABLETON: JUCE finds this with dlsym on Android, so it must stay exported despite
+// -fvisibility=hidden; without it the app never starts.
+extern "C" __attribute__((visibility("default"))) juce::JUCEApplicationBase* juce_CreateApplication();
+#endif
 START_JUCE_APPLICATION(MagdaDAWApplication)

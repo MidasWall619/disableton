@@ -42,6 +42,7 @@ app code.
 | `magda/daw/CMakeLists.txt` | App name, bundle id `com.disableton.Disableton`, icon, permission texts, iPhone/iPad settings, no scanner copy on phones |
 | `magda/daw/ui/panels/content/MediaExplorerContent.*` | `onFileChosen`: the Thor's bottom-screen browser loads a double-clicked file instead of previewing it |
 | `magda/daw/engine/PluginService.cpp` | Phones: the user's own plug-ins, compiled in, join the plug-in list (`BuiltInPlugins.hpp`) |
+| `magda/daw/magda_daw_main.cpp` | Android: keeps `juce_CreateApplication` exported, which JUCE looks up at start |
 | `magda/daw/core/UpdateChecker.cpp` | Never checks for MAGDA releases |
 | `magda/daw/ui/windows/MenuManager.cpp` | No "Check for Updates" item; "About Disableton" |
 | `magda/daw/ui/panels/state/PanelState.hpp` | No AI chat tab in the side panel |

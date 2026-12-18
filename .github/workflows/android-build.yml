@@ -137,6 +137,17 @@ jobs:
           cp "$APK" Disableton.apk
           ls -lh Disableton.apk
 
+      # JUCE starts the app by looking these up by name; a missing one is a silent dead app.
+      - name: Check the app's entry points
+        run: |
+          unzip -o -q Disableton.apk 'lib/arm64-v8a/libjuce_jni.so' -d apk-check
+          syms="$(readelf --dyn-syms -W apk-check/lib/arm64-v8a/libjuce_jni.so)"
+          for s in JNI_OnLoad juce_CreateApplication \
+                   Java_com_disableton_app_GamepadActivity_gamepadButton \
+                   Java_com_disableton_app_GamepadActivity_secondScreenHost; do
+            echo "$syms" | grep -qw "$s" || { echo "::error::$s is not exported"; exit 1; }
+          done
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
