@@ -55,17 +55,19 @@ jobs:
           git -C third_party/faust submodule update --init --depth 1 libraries
           git -C third_party/link submodule update --init --depth 1 modules/asio-standalone
 
-      # On the Intel runner a plain brew install sat for five hours updating Homebrew itself.
+      # Homebrew has no Intel bottles any more, so it compiled ccache's whole dependency chain from
+      # source and ran out the clock. Ninja comes from PyPI; ccache from its own release, if it loads.
       - name: Install build tools
-        timeout-minutes: 20
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+        timeout-minutes: 10
         run: |
-          for tool in ninja ccache; do
-            command -v "$tool" > /dev/null || brew install "$tool"
-          done
+          command -v ninja > /dev/null || pip3 install --break-system-packages ninja
+          if ! command -v ccache > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/ccache"
+            curl -fsSL https://github.com/ccache/ccache/releases/download/v4.11.3/ccache-4.11.3-darwin.tar.gz \
+              | tar -xz -C "$RUNNER_TEMP/ccache" --strip-components 1 || true
+            [ -x "$RUNNER_TEMP/ccache/ccache" ] && echo "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
+          fi
+          true
 
       - name: Cache keys
         id: keys
@@ -108,16 +110,15 @@ jobs:
             -DMAGDA_LOCAL_LLM=OFF \
             -DMAGDA_HAVE_CLAP=OFF \
             -DMAGDA_FULL_VERSION="$(cat disableton/VERSION)" \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            $(command -v ccache > /dev/null && echo -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache) \
             ${{ steps.faust-cache.outputs.cache-hit == 'true' && format('-DMAGDA_FAUST_PREBUILT_DIR={0}/third_party/faust/build', github.workspace) || '' }} \
             ${{ steps.mutable-cache.outputs.cache-hit == 'true' && format('-DMAGDA_MUTABLE_PREBUILT_DIR={0}/third_party/eurorack/build', github.workspace) || '' }}
 
       - name: Build
         run: |
-          ccache -z
+          ccache -z || true
           cmake --build build --target magda_plugin_scanner magda_daw_app -j "$(sysctl -n hw.ncpu)"
-          ccache -s
+          ccache -s || true
 
       # The user's own plug-ins, built from source and packed inside the download
       # (disableton/include/disableton/StockPlugins.hpp).
