@@ -1,4 +1,5 @@
-# Builds Disableton for Apple Silicon Macs and uploads it as a downloadable .dmg.
+# Builds Disableton for Macs and uploads it as a downloadable .dmg. It is an Intel build: Apple
+# Silicon Macs run it through Rosetta.
 #
 # Runs on pull requests (so a change can be play-tested before it merges), on every push to
 # main, and when someone presses "Run workflow" on the Actions tab.
@@ -35,8 +36,9 @@ env:
 
 jobs:
   build-macos:
-    # macos-15 is Apple Silicon. MAGDA's release uses it too: macos-14's Clang is too old.
-    runs-on: macos-15
+    # Intel: GitHub's Apple Silicon runners went unacquired for a day (Dec 2026). An arm64 build
+    # can't be made here, because the Faust compiler built with it runs during the build.
+    runs-on: macos-15-intel
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
@@ -67,8 +69,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ccache
-          key: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
-          restore-keys: ccache-macos-arm64-${{ steps.keys.outputs.compiler }}-
+          key: ccache-macos-x64-${{ steps.keys.outputs.compiler }}-${{ github.sha }}
+          restore-keys: ccache-macos-x64-${{ steps.keys.outputs.compiler }}-
 
       - name: Restore prebuilt Faust
         id: faust-cache
@@ -77,21 +79,21 @@ jobs:
           path: |
             third_party/faust/build/bin
             third_party/faust/build/lib
-          key: macos-arm64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
+          key: macos-x64-faust-${{ steps.keys.outputs.faust_sha }}-${{ steps.keys.outputs.compiler }}-release
 
       - name: Restore prebuilt Mutable Instruments modules
         id: mutable-cache
         uses: actions/cache@v4
         with:
           path: third_party/eurorack/build/lib
-          key: macos-arm64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
+          key: macos-x64-mutable-${{ steps.keys.outputs.eurorack_sha }}-${{ steps.keys.outputs.compiler }}-release
 
       # Extras off, as in the plan: no local AI models and no AI sound search.
       - name: Configure
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
             -DMAGDA_BUILD_TESTS=OFF \
             -DMAGDA_LOCAL_LLM=OFF \
@@ -111,7 +113,7 @@ jobs:
       # The user's own plug-ins, built from source and packed inside the download
       # (disableton/include/disableton/StockPlugins.hpp).
       - name: Build stock plug-ins
-        run: disableton/packaging/stock_plugins.sh "$RUNNER_TEMP/stock" -G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64
+        run: disableton/packaging/stock_plugins.sh "$RUNNER_TEMP/stock" -G Ninja -DCMAKE_OSX_ARCHITECTURES=x86_64
 
       # Ad-hoc signature: Apple Silicon refuses to run a bundle whose signature broke when the
       # build copied the plug-in scanner into it.
@@ -127,8 +129,8 @@ jobs:
           mkdir -p dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
           SHORT_SHA="$(git rev-parse --short HEAD)"
           hdiutil create -volname Disableton -srcfolder dmg -ov -format UDZO \
-            "Disableton-${SHORT_SHA}-mac-arm64.dmg"
-          echo "DMG=Disableton-${SHORT_SHA}-mac-arm64.dmg" >> "$GITHUB_ENV"
+            "Disableton-${SHORT_SHA}-mac-intel.dmg"
+          echo "DMG=Disableton-${SHORT_SHA}-mac-intel.dmg" >> "$GITHUB_ENV"
 
       # Opens the built app on the runner's screen and photographs it, for the play-test notes.
       # Best effort: a missing picture never fails the build.
