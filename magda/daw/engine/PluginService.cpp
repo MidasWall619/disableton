@@ -24,6 +24,9 @@
 #include "PluginScanCoordinator.hpp"
 #include "core/Config.hpp"
 #include "core/PluginPreferences.hpp"
+#if DISABLETON_BUILTIN_PLUGINS
+    #include "disableton/BuiltInPlugins.hpp"
+#endif
 
 namespace magda {
 namespace {
@@ -210,6 +213,9 @@ void PluginService::useOwnList() {
     if (ownFormats_ == nullptr) {
         ownFormats_ = std::make_unique<juce::AudioPluginFormatManager>();
         juce::addDefaultFormatsToManager(*ownFormats_);
+#if DISABLETON_BUILTIN_PLUGINS  // the user's plug-ins, compiled in on phones
+        disableton::addBuiltInPluginFormat(*ownFormats_);
+#endif
         ownList_ = std::make_unique<juce::KnownPluginList>();
     }
     useEngineList(*ownFormats_, *ownList_);
@@ -319,6 +325,9 @@ void PluginService::clearList() {
         return;
 
     list_->clear();
+#if DISABLETON_BUILTIN_PLUGINS
+    disableton::addBuiltInPluginTypes(*list_);
+#endif
     try {
         auto& store = PluginMetadataStore::defaultForCurrentThread();
         store.clearKnownPlugins();
@@ -334,6 +343,9 @@ void PluginService::openList(bool autoDetectNewPlugins) {
         return;
 
     loadList();
+#if DISABLETON_BUILTIN_PLUGINS
+    disableton::addBuiltInPluginTypes(*list_);
+#endif
 
     // Unconditional: the scan-on-startup setting only governs detecting *new* plugins.
     // The count is resynced so the settings dialog doesn't show a stale total.

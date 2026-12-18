@@ -51,6 +51,13 @@ Every button can be reassigned in Edit > Controller Buttons... (saved on the dev
 | Right stick | CC 16 (X), CC 17 (Y), centred at 64 |
 | Analog triggers | Also CC 18, CC 19 |
 
+## Your own plug-ins
+
+Phones can't load plug-in files, so 3003-y is compiled into the app from its source, at the
+commit `packaging/stock_plugins.sh` pins (`src/BuiltInPlugins.cpp`, `CMakeLists.txt` here). It
+appears in the plug-in browser as a VST3 with the same name, so projects made on a computer find
+it. The Vigilante plug-ins need their source code to come to phones.
+
 ## Second screen (Android, AYN Thor)
 
 `src/AndroidSecondScreen.cpp` puts the mixer on a second display (the Thor's bottom screen) through
