@@ -206,6 +206,9 @@ class TrackContentPanel : public juce::Component,
     // a scroll/zoom (#26).
     std::function<void(const ResolvedGesture&)> onArrangementGesture;
 
+    /** @brief Puts the edit cursor at a clicked beat; while stopped the playhead moves too. */
+    void placeCursorFromClick(double beats);
+
     // Fires during file-drag with the list of audio filenames that are about
     // to spawn new tracks (empty = clear ghost). Wired by MainView to push
     // ghost-header previews into TrackHeadersPanel.
@@ -407,6 +410,7 @@ class TrackContentPanel : public juce::Component,
     void mouseExit(const juce::MouseEvent& event) override;
     void mouseWheelMove(const juce::MouseEvent& event,
                         const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify(const juce::MouseEvent& event, float scaleFactor) override;
     void mouseDoubleClick(const juce::MouseEvent& event) override;
     void showEmptySpaceContextMenu(const juce::MouseEvent& event);
 

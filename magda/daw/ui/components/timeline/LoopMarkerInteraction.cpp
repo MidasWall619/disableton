@@ -25,6 +25,7 @@ bool LoopMarkerInteraction::mouseDown(int x, int y) {
     if (isOnMarker(x, y, isStart)) {
         draggingStart_ = isStart;
         draggingEnd_ = !isStart;
+        markerGrabOffset_ = host_.pixelToPosition(x) - (isStart ? startPosition_ : endPosition_);
         return true;
     }
 
@@ -38,11 +39,11 @@ bool LoopMarkerInteraction::mouseDown(int x, int y) {
     return false;
 }
 
-bool LoopMarkerInteraction::mouseDrag(int x, int /*y*/) {
+bool LoopMarkerInteraction::mouseDrag(int x, int /*y*/, bool bypassSnap) {
     if (draggingStart_ || draggingEnd_) {
-        double newPosition = host_.pixelToPosition(x);
+        double newPosition = host_.pixelToPosition(x) - markerGrabOffset_;
         newPosition = juce::jlimit(0.0, host_.maxPosition, newPosition);
-        newPosition = applySnap(newPosition);
+        newPosition = applySnap(newPosition, bypassSnap);
 
         if (draggingStart_) {
             startPosition_ = juce::jmin(newPosition, endPosition_ - 0.01);
@@ -61,7 +62,7 @@ bool LoopMarkerInteraction::mouseDrag(int x, int /*y*/) {
         double loopDuration = endPosition_ - startPosition_;
         double clickPosition = host_.pixelToPosition(x);
         double newStart = clickPosition - dragOffset_;
-        newStart = applySnap(newStart);
+        newStart = applySnap(newStart, bypassSnap);
         newStart = juce::jmax(0.0, newStart);
         double newEnd = newStart + loopDuration;
 
@@ -156,8 +157,8 @@ bool LoopMarkerInteraction::isOnTopBorder(int x, int y) const {
     return x > (startX + REGION_HORIZONTAL_MARGIN) && x < (endX - REGION_HORIZONTAL_MARGIN);
 }
 
-double LoopMarkerInteraction::applySnap(double position) const {
-    if (host_.snapPosition)
+double LoopMarkerInteraction::applySnap(double position, bool bypassSnap) const {
+    if (host_.snapPosition && !bypassSnap)
         return host_.snapPosition(position);
     return position;
 }

@@ -162,6 +162,12 @@ class TimeRuler : public juce::Component, private juce::Timer {
     void mouseWheelMove(const juce::MouseEvent& event,
                         const juce::MouseWheelDetails& wheel) override;
 
+    /** @brief The time a click at @p x lands on, snapped unless @p bypassSnap (DISABLETON). */
+    double clickTimeAt(int x, bool bypassSnap) const {
+        const double time = pixelToTime(x);
+        return bypassSnap ? time : snapTimeToGrid(time);
+    }
+
     // Callbacks
     std::function<void(double, bool)> onEditCursorRequested;  // Time ticks double-clicked
     std::function<void(double, bool)>
