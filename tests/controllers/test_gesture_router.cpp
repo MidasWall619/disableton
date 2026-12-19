@@ -323,10 +323,20 @@ TEST_CASE("GestureRouter: magnitude sign and reversal", "[gesture]") {
     REQUIRE(up.magnitude > 0.0f);
     REQUIRE(down.magnitude < 0.0f);
 
-    SECTION("isReversed flips the sign") {
+    SECTION("isReversed leaves scrolling alone: JUCE deltas already follow natural scrolling") {
         auto rev = router.resolve(GestureContext::Arrangement, wheel(0.0f, 0.2f, true),
                                   juce::ModifierKeys(), kAnchor);
-        REQUIRE(rev.magnitude < 0.0f);
+        REQUIRE(rev.type == GestureActionType::ScrollVertical);
+        REQUIRE(rev.magnitude > 0.0f);
+    }
+
+    SECTION("isReversed flips value adjustments, as juce::Slider does") {
+        auto plain = router.resolve(GestureContext::CurveEditor, wheel(0.0f, 0.2f),
+                                    juce::ModifierKeys(), kAnchor);
+        auto rev = router.resolve(GestureContext::CurveEditor, wheel(0.0f, 0.2f, true),
+                                  juce::ModifierKeys(), kAnchor);
+        REQUIRE(isValueAdjustmentAction(rev.type));
+        REQUIRE(rev.magnitude == -plain.magnitude);
     }
 
     SECTION("invert binding flips the sign") {
