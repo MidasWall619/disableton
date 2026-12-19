@@ -588,7 +588,9 @@ void TimelineComponent::mouseDrag(const juce::MouseEvent& event) {
     }
 
     // Handle loop marker dragging
-    if (loopInteraction_.mouseDrag(event.x, event.y))
+    if (loopInteraction_.mouseDrag(event.x, event.y,
+                                   // DISABLETON: Option or Cmd moves the loop freely
+                                   event.mods.isAltDown() || event.mods.isCommandDown()))
         return;
 
     // Handle section dragging
@@ -815,6 +817,18 @@ void TimelineComponent::mouseWheelMove(const juce::MouseEvent& event,
     if (!gesture.isNone() && onArrangementGesture) {
         onArrangementGesture(gesture);
     }
+}
+
+void TimelineComponent::mouseMagnify(const juce::MouseEvent& event, float scaleFactor) {
+    // DISABLETON: a trackpad pinch zooms the timeline about the pointer, as Cmd+wheel does
+    if (scaleFactor <= 0.0f || !onArrangementGesture)
+        return;
+    ResolvedGesture gesture;
+    gesture.type = GestureActionType::ZoomHorizontal;
+    gesture.magnitude = std::log2(scaleFactor);
+    gesture.anchor = event.getPosition();
+    gesture.hasAnchor = true;
+    onArrangementGesture(gesture);
 }
 
 void TimelineComponent::addSectionBeats(const juce::String& name, double startBeats,
@@ -1502,9 +1516,14 @@ void TimelineComponent::initLoopInteraction() {
     host.pixelToPosition = [this](int pixel) { return pixelToBeats(pixel); };
     host.positionToPixel = [this](double beats) { return beatToX(beats); };
     host.snapPosition = [this](double beats) -> double {
-        if (snapEnabled)
-            return snapBeatsToGrid(beats);
-        return beats;
+        if (!snapEnabled)
+            return beats;
+#if DISABLETON  // loop flags snap to a grid about four times finer than the drawn one
+        constexpr int loopSnapPixelSpacing = 12;
+        if (const double step = getSnapBeats(loopSnapPixelSpacing); step > 0.0)
+            return std::round(beats / step) * step;
+#endif
+        return snapBeatsToGrid(beats);
     };
     host.onLoopChanged = [this](double start, double end) {
         if (onLoopRegionBeatsChanged)
@@ -1517,13 +1536,14 @@ void TimelineComponent::initLoopInteraction() {
     loopInteraction_.setHost(std::move(host));
 }
 
-double TimelineComponent::getSnapBeats() const {
+double TimelineComponent::getSnapBeats(int minPixelSpacing) const {
     if (!gridQuantize.autoGrid)
         return gridQuantize.toBeatFraction();
     if (displayMode == TimeDisplayMode::Seconds)
         return 0.0;
 
-    const int minPixelSpacing = LayoutConfig::getInstance().minGridPixelSpacing;
+    if (minPixelSpacing <= 0)
+        minPixelSpacing = LayoutConfig::getInstance().minGridPixelSpacing;
     const double frac = GridConstants::findBeatSubdivision(pixelsPerBeat, getSignatureBeatLength(),
                                                            minPixelSpacing);
     if (frac > 0)

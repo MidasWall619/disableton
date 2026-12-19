@@ -33,7 +33,8 @@ class LoopMarkerInteraction {
 
     // Delegate mouse events from host component — returns true if handled
     bool mouseDown(int x, int y);
-    bool mouseDrag(int x, int y);
+    /** @brief Moves the dragged marker or region; @p bypassSnap moves it freely (DISABLETON). */
+    bool mouseDrag(int x, int y, bool bypassSnap = false);
     bool mouseUp(int x, int y);
     juce::MouseCursor getCursor(int x, int y) const;
 
@@ -59,6 +60,7 @@ class LoopMarkerInteraction {
     bool draggingEnd_ = false;
     bool draggingRegion_ = false;
     double dragOffset_ = 0.0;
+    double markerGrabOffset_ = 0.0;  // DISABLETON: a grabbed flag doesn't jump to the pointer
 
     static constexpr int HIT_THRESHOLD = 8;
     static constexpr int FLAG_HEIGHT = 12;
@@ -68,7 +70,7 @@ class LoopMarkerInteraction {
     bool isOnMarker(int x, int y, bool& isStart) const;
     bool isOnTopBorder(int x, int y) const;
 
-    double applySnap(double position) const;
+    double applySnap(double position, bool bypassSnap) const;
 };
 
 }  // namespace magda

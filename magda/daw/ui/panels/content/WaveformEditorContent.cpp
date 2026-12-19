@@ -226,20 +226,12 @@ WaveformEditorContent::WaveformEditorContent() {
 
     // A click on the ruler's ticks moves the arrangement playhead to the audio clicked (#3018).
     timeRuler_->onPlayheadPositionClicked = [this](double time, bool /*bypassSnap*/) {
-        auto* controller = magda::TimelineController::getCurrent();
-        const auto* clip = magda::ClipManager::getInstance().getClip(editingClipId_);
-        if (controller == nullptr || clip == nullptr || clip->view != magda::ClipView::Arrangement)
-            return;
+        movePlayheadToRulerTime(time);
+    };
 
-        const auto& state = controller->getState();
-        const double bpm = isValidBpm(state.tempo.bpm) ? state.tempo.bpm : DEFAULT_BPM;
-        // A reversed clip is already drawn in playing order, so read the ruler unmirrored.
-        const auto& di = cachedDisplayInfo_;
-        const double sourceSeconds = di.sourceFileStart + di.timelineToSource(time);
-        const auto beat = magda::ClipOperations::timelineBeatForSourceSeconds(
-            *clip, sourceSeconds, state.playhead.getCurrentPositionBeats(), bpm);
-        if (beat)
-            controller->dispatch(magda::SetPlayheadPositionBeatsEvent{juce::jmax(0.0, *beat)});
+    gridComponent_->onPositionClicked = [this](int x, const juce::ModifierKeys& mods) {
+        const int rulerX = x + viewport_->getX() - timeRuler_->getX();
+        movePlayheadToRulerTime(timeRuler_->clickTimeAt(rulerX, mods.isAltDown()));
     };
 
     auto commitLoopFromDisplay = [this](double displayStart, double displayEnd) {
@@ -714,6 +706,23 @@ void WaveformEditorContent::onDeactivated() {
 // ============================================================================
 // Mouse Interaction
 // ============================================================================
+
+void WaveformEditorContent::movePlayheadToRulerTime(double time) {
+    auto* controller = magda::TimelineController::getCurrent();
+    const auto* clip = magda::ClipManager::getInstance().getClip(editingClipId_);
+    if (controller == nullptr || clip == nullptr || clip->view != magda::ClipView::Arrangement)
+        return;
+
+    const auto& state = controller->getState();
+    const double bpm = isValidBpm(state.tempo.bpm) ? state.tempo.bpm : DEFAULT_BPM;
+    // A reversed clip is already drawn in playing order, so read the ruler unmirrored.
+    const auto& di = cachedDisplayInfo_;
+    const double sourceSeconds = di.sourceFileStart + di.timelineToSource(time);
+    const auto beat = magda::ClipOperations::timelineBeatForSourceSeconds(
+        *clip, sourceSeconds, state.playhead.getCurrentPositionBeats(), bpm);
+    if (beat)
+        controller->dispatch(magda::SetPlayheadPositionBeatsEvent{juce::jmax(0.0, *beat)});
+}
 
 void WaveformEditorContent::mouseDown(const juce::MouseEvent& event) {
     bool overHeader = event.y < TIME_RULER_HEIGHT;

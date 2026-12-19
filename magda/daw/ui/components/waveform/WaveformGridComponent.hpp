@@ -240,6 +240,9 @@ class WaveformGridComponent : public juce::Component,
     std::function<void(int deltaX, int deltaY, int anchorX, const juce::ModifierKeys& mods)>
         onZoomDrag;
 
+    /// DISABLETON: a plain click on the waveform (x in viewport coords), to move the playhead
+    std::function<void(int x, const juce::ModifierKeys& mods)> onPositionClicked;
+
     // Fired when the user clicks a take lane (multi-take clip) to make it active.
     std::function<void(int takeIndex)> onTakeSelected;
 

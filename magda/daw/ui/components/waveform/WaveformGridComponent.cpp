@@ -1779,6 +1779,13 @@ void WaveformGridComponent::mouseUp(const juce::MouseEvent& event) {
 
     if (dragMode_ == DragMode::Zoom) {
         dragMode_ = DragMode::None;
+#if DISABLETON  // a click that never became a zoom drag moves the playhead there
+        constexpr int clickSlop = 3;
+        if (onPositionClicked && !event.mods.isShiftDown() &&
+            std::abs(event.x - zoomDragStartX_) <= clickSlop &&
+            std::abs(event.y - zoomDragStartY_) <= clickSlop)
+            onPositionClicked(event.x, event.mods);
+#endif
         return;
     }
 
