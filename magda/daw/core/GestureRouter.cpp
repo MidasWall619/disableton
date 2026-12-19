@@ -410,7 +410,9 @@ ResolvedGesture GestureRouter::resolve(GestureContext context, GestureArea area,
     ResolvedGesture out;
     out.type = binding->action;
     out.magnitude = rawDelta * binding->sensitivity * (binding->invert ? -1.0f : 1.0f);
-    if (wheel.isReversed)
+    // DISABLETON: JUCE's deltas already follow the system's natural-scrolling setting, so only
+    // value knobs undo it (as juce::Slider does); flipping scroll and zoom inverted the trackpad.
+    if (wheel.isReversed && isValueAdjustmentAction(binding->action))
         out.magnitude = -out.magnitude;
 
     // Cursor-anchored actions (zoom) carry the anchor; scroll/pan do not.
