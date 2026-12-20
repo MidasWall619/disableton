@@ -64,6 +64,9 @@ app code.
 | `magda/devices/faust/effects/Filter.hpp`, `Filter.cpp` | Filter: LFO (free or synced, six shapes), envelope follower, sidechain key, slopes named in dB |
 | `magda/devices/faust/CompiledEffect.hpp`, `.cpp` | `dspReadsSidechain()`: a device can read its key itself |
 | `magda/daw/audio/plugins/compiled/MagdaFilterCompiledPlugin.cpp` | Names for the Filter's new controls |
+| `TrackContentPanel.*`, `TimelineComponent.*` | A trackpad pinch zooms the arrangement; a click (also on a clip) moves the playhead while stopped |
+| `LoopMarkerInteraction.*`, `TimeRuler.*`, `TimelineComponent.cpp` | Loop flags snap to a finer grid, Option or Cmd drags them freely, a grabbed flag doesn't jump |
+| `WaveformGridComponent.*`, `WaveformEditorContent.*` | A click on the clip editor's waveform moves the playhead there |
 | `magda/daw/ui/components/chain/compiled/CompiledFilterCurveView.cpp` | Filter knob pages (Filter, Slope, LFO, Speed, Env, Key); the curve follows the LFO |
 | `tests/dsp/test_filter_modulation.cpp`, `tests/CMakeLists.txt` | Tests for the Filter's modulation |
 | `magda/devices/faust/effects/BusCompressor.hpp`, `.cpp` | Our Bus Compressor (stepped ratio and times, Auto release, Range, soft clip, sidechain) |
@@ -187,3 +190,9 @@ mode; MAGDA adds a marker).
 - **Starting song.** The app opens, and File > New makes, a song with Drums (Drum Grid), Bass
   and Keys (Poly Synth), an empty Audio track, and returns A Reverb and B Delay. Every track has
   both sends, turned all the way down. It is untitled, so saving asks for a name.
+- **Trackpad and clicks.** Pinch to zoom the arrangement around the pointer. A click on a track
+  or a clip puts the cursor there, and while stopped play starts from it. A click on the clip
+  editor's waveform moves the playhead to that spot; dragging there still zooms.
+- **Loop editing.** Loop flags snap to a grid about four times finer than the lines drawn, so
+  they move in small musical steps. Hold Option (or Cmd) while dragging to move them freely.
+  Snapping is on by default.

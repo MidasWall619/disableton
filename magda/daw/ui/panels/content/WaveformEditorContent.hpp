@@ -198,6 +198,8 @@ class WaveformEditorContent : public PanelContent,
 
     // Anchor-point zoom
     void performAnchorPointZoom(double zoomFactor, int anchorX);
+    /** @brief Moves the arrangement playhead to the audio at ruler @p time (#3018). */
+    void movePlayheadToRulerTime(double time);
     void zoomToTimeRange(double startTime, double endTime);
 
     // Update the grid's loop boundary from clip info

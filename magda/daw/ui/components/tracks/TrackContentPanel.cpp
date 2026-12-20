@@ -1822,10 +1822,7 @@ void TrackContentPanel::mouseUp(const juce::MouseEvent& event) {
             selectTrack(trackIndex);
         }
 
-        // Dispatch edit cursor change through controller
-        if (timelineController) {
-            timelineController->dispatch(SetEditCursorEvent{clickBeats});
-        }
+        placeCursorFromClick(clickBeats);
 
         // Re-grab keyboard focus after track selection (which may trigger callbacks that steal
         // focus)
@@ -1875,10 +1872,7 @@ void TrackContentPanel::mouseUp(const juce::MouseEvent& event) {
                     repaintVisiblePortion(getTrackLaneArea(trackIndex));
                 }
 
-                // Dispatch edit cursor change through controller (separate from playhead)
-                if (timelineController) {
-                    timelineController->dispatch(SetEditCursorEvent{clickBeats});
-                }
+                placeCursorFromClick(clickBeats);
 
                 // Re-grab keyboard focus after track selection (which may trigger callbacks that
                 // steal focus)
@@ -2356,6 +2350,28 @@ void TrackContentPanel::mouseWheelMove(const juce::MouseEvent& event,
     if (onArrangementGesture) {
         onArrangementGesture(gesture);
     }
+}
+
+void TrackContentPanel::placeCursorFromClick(double beats) {
+    if (!timelineController)
+        return;
+    timelineController->dispatch(SetEditCursorEvent{beats});
+#if DISABLETON  // while stopped, a click also sets where play starts
+    if (!timelineController->getState().playhead.isPlaying)
+        timelineController->dispatch(SetPlayheadPositionBeatsEvent{beats});
+#endif
+}
+
+void TrackContentPanel::mouseMagnify(const juce::MouseEvent& event, float scaleFactor) {
+    // DISABLETON: a trackpad pinch zooms the timeline about the pointer, as Cmd+wheel does
+    if (scaleFactor <= 0.0f || !onArrangementGesture)
+        return;
+    ResolvedGesture gesture;
+    gesture.type = GestureActionType::ZoomHorizontal;
+    gesture.magnitude = std::log2(scaleFactor);
+    gesture.anchor = event.getPosition();
+    gesture.hasAnchor = true;
+    onArrangementGesture(gesture);
 }
 
 bool TrackContentPanel::isInUpperTrackZone(int y) const {

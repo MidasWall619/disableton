@@ -45,6 +45,16 @@ class ArrangeBeatNativeTest final : public juce::UnitTest {
         expect(std::abs(changedEnd - 12.0) < 1.0e-9);
         expectEquals(repaintCount, 1);
 
+        beginTest("Loop marker keeps its grab offset and can skip the snap (DISABLETON)");
+
+        interaction.setLoopRange(4.0, 12.0, true);
+        expect(interaction.mouseDown(43, 0));
+        expect(interaction.mouseDrag(48, 0, true));
+        expect(std::abs(changedStart - 4.5) < 1.0e-9);
+        expect(interaction.mouseDrag(48, 0));
+        expect(std::abs(changedStart - 5.0) < 1.0e-9);
+        expect(interaction.mouseUp(48, 0));
+
         beginTest("Loop marker region drag clamps in host positions");
 
         interaction.setLoopRange(100.0, 120.0, true);

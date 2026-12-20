@@ -1,4 +1,5 @@
 {
+  "language_name": "Русский",
   "action": {
     "import": "Импорт {0}",
     "export": "Экспорт {0}"

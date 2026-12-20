@@ -96,6 +96,12 @@ bool FontManager::initialize() {
         DBG("Failed to load Noto Sans CJK - CJK glyphs will use OS fallback");
     }
 
+    // DISABLETON: no OS ships a Phoenician font by default.
+    notoSansPhoenician = juce::Typeface::createSystemTypefaceFor(
+        BinaryData::NotoSansPhoenicianRegular_ttf, BinaryData::NotoSansPhoenicianRegular_ttfSize);
+    if (notoSansPhoenician)
+        notoSansPhoenicianFamily = notoSansPhoenician->getName();
+
     initialized = success;
 
     if (initialized) {
@@ -119,6 +125,8 @@ void FontManager::shutdown() {
     jetBrainsMonoRegular = nullptr;
     notoSansCJK = nullptr;
     notoSansCJKFamily = {};
+    notoSansPhoenician = nullptr;
+    notoSansPhoenicianFamily = {};
     interFamily = {};
     initialized = false;
 }
@@ -132,6 +140,8 @@ juce::Font FontManager::withScriptFallbacks(juce::Font font) const {
         fallbacks.add(interFamily);
     if (notoSansCJKFamily.isNotEmpty())
         fallbacks.add(notoSansCJKFamily);
+    if (notoSansPhoenicianFamily.isNotEmpty())
+        fallbacks.add(notoSansPhoenicianFamily);
     if (!fallbacks.isEmpty())
         font.setPreferredFallbackFamilies(fallbacks);
     return font;

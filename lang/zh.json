@@ -1,4 +1,5 @@
 {
+  "language_name": "简体中文",
   "action": {
     "import": "导入{0}",
     "export": "导出{0}"

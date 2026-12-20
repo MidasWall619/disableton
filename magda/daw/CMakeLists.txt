@@ -42,6 +42,8 @@ juce_add_binary_data(MagdaAssets
     ../../assets/fonts/Geist-Medium.ttf
     # CJK fallback — covers Simplified/Traditional Chinese, Japanese, Korean
     ../../assets/fonts/NotoSansCJKsc-Regular.otf
+    # DISABLETON: Phoenician script, for the Phoenician language option
+    ../../assets/fonts/NotoSansPhoenician-Regular.ttf
     # The Linux window icon; macOS and Windows take theirs from ICON_BIG below
     # DISABLETON: our icon (was ../../assets/app_icon.png).
     ../../disableton/assets/app_icon.png

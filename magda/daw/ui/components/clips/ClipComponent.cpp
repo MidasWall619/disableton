@@ -2573,8 +2573,7 @@ void ClipComponent::mouseUp(const juce::MouseEvent& e) {
                 double cursorBeats = parentPanel_->pixelToBeats(parentPos.x);
                 if (snapBeatsToGrid)
                     cursorBeats = snapBeatsToGrid(cursorBeats);
-                if (auto* controller = TimelineController::getCurrent())
-                    controller->dispatch(SetEditCursorEvent{cursorBeats});
+                parentPanel_->placeCursorFromClick(cursorBeats);
             }
             dragMode_ = DragMode::None;
             return;
@@ -3048,6 +3047,16 @@ void ClipComponent::mouseUp(const juce::MouseEvent& e) {
                 onClipSelected(clipId_);
             }
         }
+
+#if DISABLETON  // a plain click on a clip puts the cursor there, as on empty space
+        if (parentPanel_ && !e.mods.isCommandDown() && !e.mods.isShiftDown()) {
+            double cursorBeats =
+                parentPanel_->pixelToBeats(e.getEventRelativeTo(parentPanel_).getPosition().x);
+            if (snapBeatsToGrid && !e.mods.isAltDown())
+                cursorBeats = snapBeatsToGrid(cursorBeats);
+            parentPanel_->placeCursorFromClick(juce::jmax(0.0, cursorBeats));
+        }
+#endif
 
         dragMode_ = DragMode::None;
         isDragging_ = false;

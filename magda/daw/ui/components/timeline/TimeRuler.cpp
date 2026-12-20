@@ -368,7 +368,9 @@ void TimeRuler::mouseDrag(const juce::MouseEvent& event) {
     }
 
     // Try loop marker interaction first
-    if (loopInteraction_.mouseDrag(event.x, event.y))
+    if (loopInteraction_.mouseDrag(event.x, event.y,
+                                   // DISABLETON: Option or Cmd moves the loop freely
+                                   event.mods.isAltDown() || event.mods.isCommandDown()))
         return;
 
     const int deltaX = std::abs(event.x - mouseDownX);

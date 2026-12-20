@@ -106,6 +106,7 @@ class TimelineComponent : public juce::Component, public TimelineStateListener {
     void mouseUp(const juce::MouseEvent& event) override;
     void mouseWheelMove(const juce::MouseEvent& event,
                         const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify(const juce::MouseEvent& event, float scaleFactor) override;
 
     // Arrangement section management
     void addSectionBeats(const juce::String& name, double startBeats, double endBeats,
@@ -144,7 +145,8 @@ class TimelineComponent : public juce::Component, public TimelineStateListener {
     }
     double snapTimeToGrid(double time) const;
     double getSnapInterval() const;  // Returns current snap interval based on zoom and display mode
-    double getSnapBeats() const;     // The same interval in beats; 0 on a seconds grid
+    // The same interval in beats; 0 on a seconds grid. 0 spacing = the drawn grid's.
+    double getSnapBeats(int minPixelSpacing = 0) const;
 
     // Time selection (for visual feedback in ruler area)
     void setTimeSelectionBeats(double startBeats, double endBeats);

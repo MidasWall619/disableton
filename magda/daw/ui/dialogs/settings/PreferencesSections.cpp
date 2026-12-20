@@ -402,20 +402,37 @@ class GeneralPage : public juce::Component {
         languageCombo.clear(juce::dontSendNotification);
         availableLanguages_.clear();
 
+        // DISABLETON: each file names itself in "language_name"; English first, then A-Z.
+        std::vector<std::pair<juce::String, juce::String>> langs;
         auto langDir = magda::StringTable::findLangDirectory();
         if (langDir.isDirectory()) {
-            for (const auto& f : langDir.findChildFiles(juce::File::findFiles, false, "*.json"))
-                availableLanguages_.push_back(f.getFileNameWithoutExtension());
+            for (const auto& f : langDir.findChildFiles(juce::File::findFiles, false, "*.json")) {
+                const auto code = f.getFileNameWithoutExtension();
+                auto name = juce::JSON::parse(f).getProperty("language_name", {}).toString();
+                langs.emplace_back(code, name.isNotEmpty() ? name : code);
+            }
+        }
+        std::sort(langs.begin(), langs.end(), [](const auto& a, const auto& b) {
+            if ((a.first == "en") != (b.first == "en"))
+                return a.first == "en";
+            return a.second.compareNatural(b.second) < 0;
+        });
+        std::vector<juce::String> languageNames;
+        for (const auto& [code, name] : langs) {
+            availableLanguages_.push_back(code);
+            languageNames.push_back(name);
         }
 
-        if (availableLanguages_.empty())
+        if (availableLanguages_.empty()) {
             availableLanguages_.emplace_back("en");
+            languageNames.emplace_back("English");
+        }
 
         auto currentLang = juce::String(config.getLanguage());
         initialLanguage_ = currentLang;
         int selectedId = 1;
         for (int i = 0; i < static_cast<int>(availableLanguages_.size()); ++i) {
-            languageCombo.addItem(availableLanguages_[i], i + 1);
+            languageCombo.addItem(languageNames[(size_t)i], i + 1);
             if (availableLanguages_[i] == currentLang)
                 selectedId = i + 1;
         }
