@@ -88,6 +88,8 @@ class FontManager {
     // Inter, Microgramma, and JetBrains Mono all lack).
     juce::Typeface::Ptr notoSansCJK;
     juce::String notoSansCJKFamily;
+    juce::Typeface::Ptr notoSansPhoenician;
+    juce::String notoSansPhoenicianFamily;
 
     // Bundled Inter family name, used as a script fallback for user-selected UI
     // fonts: Inter covers Latin, Cyrillic, Greek, and Vietnamese, so a Latin-only
